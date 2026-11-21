@@ -6,7 +6,7 @@ const Login = () =>{
     const [username, setUsername] = useState("");
     const [password, setPassword] = useState("");
     const [error, setError] = useState(false);
-    const API_URL = "http://localhost:3000";
+    const API_URL = `http://${window.location.hostname}:3000`;
 
     const handleLogin = async(e) =>{
         e.preventDefault();

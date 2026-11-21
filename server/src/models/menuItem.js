@@ -24,8 +24,10 @@ const menuItemSchema = new mongoose.Schema({
         }
     ],
     //description: {type: String, required: true},
-    image: {type: String},
-    deleteUrl: {type: String, default: ''},
+    image: {
+        url: {type: String, default: ''},
+        public_id: {type: String, default: ''}
+    },
 }, {timestamps: true});
 
 const menuItem = mongoose.model('menuItem', menuItemSchema);

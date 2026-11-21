@@ -3,6 +3,7 @@ const Category = require('../models/category');
 const subCategory = require('../models/subCategory');
 const MenuItem = require('../models/menuItem');
 const {Msg} = require('../utils/helper');
+const cloudinary = require('../utils/cloudinary');
 
 const createCategory = async (req, res, next) => {
     try{
@@ -95,65 +96,91 @@ const getSubCategory = async (req, res, next) => {
 };
 
 const createMenuItem = async (req, res, next) => {
+    let uploadedImage = null;
     try {
         const { slug, submenu } = req.params;
         const { name, variants } = req.body;
-
-        let imageUrl = "";
-        let deleteUrl = "";
-
-        if (req.file) {
-            const base64Image = req.file.buffer.toString('base64');
-            const formData = new URLSearchParams();
-            formData.append('image', base64Image);
-
-            const imgbbResponse = await fetch(`https://api.imgbb.com/1/upload?key=${process.env.IMGBB_API_KEY}`, {
-                method: 'POST',
-                body: formData,
-            });
-
-            const imgbbData = await imgbbResponse.json();
-            if (!imgbbData.success) {
-                return next(new Error('Failed to upload image to ImgBB!'));
-            }
-            imageUrl = imgbbData.data.display_url;
-            deleteUrl = imgbbData.data.delete_url;
-        }
-
         if (!name || !variants) {
             return next(new Error('Name and pricing variants are required!'));
         }
+        let parsedVariants;
+        try {
+            parsedVariants = (typeof variants === 'string' ? JSON.parse(variants) : variants);
+        } catch {
+            return next(new Error('Invalid variants format!'));
+        }
+        if (!Array.isArray(parsedVariants) || parsedVariants.length === 0) {
+            return next(new Error('At least one pricing variant is required!'));
+        }
 
-        const parsedVariants = (typeof variants === 'string' ? JSON.parse(variants) : variants).map(v => ({
-            option: v.option && v.option.trim() !== '' ? v.option.trim() : 'Standard',
+        parsedVariants = parsedVariants.map(v => ({
+            option: v.option && v.option.trim() !== ''
+                ? v.option.trim()
+                : 'Standard',
             price: Number(v.price)
         }));
 
+        if (parsedVariants.some(v => !Number.isFinite(v.price) || v.price < 0)) {
+            return next(new Error('Please provide valid variant prices!'));
+        }
         const shopExist = await shop.findOne({ slug });
-        if (!shopExist) return next(new Error('Shop not found!'));
-
+        if (!shopExist) {
+            return next(new Error('Shop not found!'));
+        }
         const decodedSubmenu = decodeURIComponent(submenu);
         const menuExist = await subCategory.findOne({
-            shopId: shopExist.id,
-            name: { $regex: new RegExp(`^${decodedSubmenu}$`, 'i') }
+            shopId: shopExist._id,
+            name: {
+                $regex: new RegExp(`^${decodedSubmenu.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i')
+            }
         });
+        if (!menuExist) {
+            return next(new Error('Subcategory not found!'));
+        }
+        let image = {url: '', public_id: ''};
 
-        if (!menuExist) return next(new Error('Subcategory not found!'));
+        if (req.file) {
+            const result = await new Promise((resolve, reject) => {
+                const stream = cloudinary.uploader.upload_stream(
+                    {
+                        folder: 'online-menu/menu-items',
+                        resource_type: 'image'
+                    },
+                    (error, result) => {
+                        if (error) reject(error);
+                        else resolve(result);
+                    }
+                );
+                stream.end(req.file.buffer);
+            });
+
+            uploadedImage = result;
+            image = {
+                url: result.secure_url,
+                public_id: result.public_id
+            };
+        }
 
         const newItem = await MenuItem.create({
-            shopId: shopExist.id,
+            shopId: shopExist._id,
             categoryId: menuExist.categoryId,
-            subCategoryId: menuExist.id,
-            name: name,
+            subCategoryId: menuExist._id,
+            name: name.trim(),
             variants: parsedVariants,
-            image: imageUrl,
-            deleteUrl: deleteUrl
+            image
         });
 
-        Msg(res, 'Menu created Successfully!', newItem);
+        Msg(res, 'Menu created successfully!', newItem);
     } catch (err) {
-        console.log('err: ', err);
-        next(new Error('Error creating menu item!'));
+        if (uploadedImage) {
+            try {
+                await cloudinary.uploader.destroy(uploadedImage.public_id);
+            } catch (deleteError) {
+                console.error('Cloudinary cleanup error:', deleteError);
+            }
+        }
+        console.error('Create menu item error:', err);
+        next(err);
     }
 };
 const getMenuItem = async (req, res, next) =>{
@@ -180,52 +207,6 @@ const getMenuItem = async (req, res, next) =>{
     }
 }
 
-const deleteMenu = async (req, res, next) => {
-    try {
-        const { id } = req.body;
-        const { slug } = req.params;
-
-        const shopExist = await shop.findOne({ slug: slug });
-        if (!shopExist) {
-            return next(new Error('Shop not found!'));
-        }
-
-        const menuItem = await MenuItem.findById(id);
-        if (!menuItem) {
-            return next(new Error('Error deleting! Item not found!'));
-        }
-
-        // Delete image from ImgBB if deleteUrl exists
-        if (menuItem.deleteUrl) {
-            try {
-                const urlParts = menuItem.deleteUrl.split('/');
-                const imageId = urlParts[3];
-                const imageHash = urlParts[4];
-
-                if (imageId && imageHash) {
-                    const formData = new URLSearchParams();
-                    formData.append('action', 'delete');
-                    formData.append('delete', 'image');
-                    formData.append('from', 'resource');
-                    formData.append('deleting[id]', imageId);
-                    formData.append('deleting[hash]', imageHash);
-
-                    await fetch('https://ibb.co/json', {
-                        method: 'POST',
-                        body: formData,
-                    });
-                }
-            } catch (imgErr) {
-                console.log("Could not delete image from ImgBB (non-blocking):", imgErr.message);
-            }
-        }
-        await MenuItem.deleteOne({ _id: id });
-        Msg(res, 'Deleted menu successfully!', menuItem);
-    } catch (err) {
-        console.log('Error deleting menu: ', err);
-        next(new Error('Error deleting menu'));
-    }
-};
 const deleteSubCategory = async(req, res, next) =>{
     try{
         const {slug} = req.params;
@@ -278,7 +259,40 @@ const deleteCategory = async(req, res, next) =>{
         next(new Error('Error deleting Category'));
     }
 }
+const deleteMenu = async (req, res, next) => {
+    try {
+        const { id } = req.body;
+        const { slug } = req.params;
+        if (!id) {
+            return next(new Error('Menu item ID is required!'));
+        }
+        const shopExist = await shop.findOne({ slug });
+        if (!shopExist) {
+            return next(new Error('Shop not found!'));
+        }
 
+        const menuItem = await MenuItem.findOne({_id: id, shopId: shopExist._id});
+        if (!menuItem) {
+            return next(new Error('Menu item not found!'));
+        }
+
+        if (menuItem.image?.public_id) {
+            try {
+                const result = await cloudinary.uploader.destroy(menuItem.image.public_id, { resource_type: 'image' });
+                if (result.result !== 'ok' && result.result !== 'not found') {
+                    console.error('Cloudinary deletion result:', result);
+                }
+            } catch (imgErr) {
+                console.error('Could not delete image from Cloudinary:', imgErr.message);
+            }
+        }
+        await MenuItem.deleteOne({ _id: menuItem._id });
+        Msg(res, 'Deleted menu successfully!', menuItem);
+    } catch (err) {
+        console.error('Error deleting menu:', err);
+        next(err);
+    }
+};
 
 module.exports = {
     createCategory, getMainCategory,

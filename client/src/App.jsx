@@ -2,8 +2,7 @@ import React from 'react';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import Menu from './pages/Menu';
 import SubMenu from './pages/SubMenu';
-import Login from './pages/Login';
-import AdminLogin from "./pages/AdminLogin.jsx";
+import Login from './pages/Login'
 import CreateShop from './pages/CreateShop.jsx';
 import Error from './pages/Error.jsx';
 import AdminDashboard from "./pages/AdminDashboard.jsx";

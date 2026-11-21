@@ -1,5 +1,5 @@
 const shop = require('../models/shopData');
-const { Msg } = require("../utils/helper");
+const { Msg,Encoder, Token } = require("../utils/helper");
 
 const createShop = async (req, res, next) => {
     const { shopName, slug, tag, location, phones, socials, logoFile, username, password } = req.body;
@@ -40,19 +40,6 @@ const getAllShops = async (req, res, next) => {
         next(new Error('Error getting all shops'));
     }
 };
-// const getShopDetailsBySlug = async (req, res, next) =>{
-//     try{
-//         const slug = req.params.slug;
-//         const slugExist = await shop.findOne({slug});
-//         if(!slugExist){
-//             return next(new Error(`${slug} not found!`));
-//         }
-//         Msg(res, 'Shop found.', slugExist);
-//     }catch(err){
-//         console.log('Error: ',err);
-//         next(new Error('Error getting shop details!'));
-//     }
-// }
 const getShopDetailsBySlug = async (req, res, next) =>{
     try{
         const slug = req.params.slug;
@@ -69,13 +56,28 @@ const getShopDetailsBySlug = async (req, res, next) =>{
     }
 }
 const shopLogin = async (req, res, next) => {
-    const {username, password} = req.body;
-    const isExist = await shop.findOne({adminUsername: username, adminPassword: password});
-    if(!isExist){
-        return next(new Error(`${username} not found!`));
+    try {
+        const { adminUsername, adminPassword } = req.body;
+
+        const isExist = await shop.findOne({ adminUsername });
+        if (!isExist) {
+            return next(new Error('Credential Error(Wrong username or password)'));
+        }
+
+        const isMatch = await Encoder.compare(adminPassword, isExist.adminPassword);
+        if (!isMatch) {
+            return next(new Error('Wrong username or password'));
+        }
+
+        const currentUser = isExist.toObject();
+        delete currentUser.adminPassword;
+
+        const token = Token.make({ id: isExist._id.toString() });
+        return Msg(res, 'Login Success!', { token });
+    } catch (err) {
+        return next(err);
     }
-    Msg(res,'Login Success!', isExist);
-}
+};
 const updateShop = async(req,res,next) =>{
     try{
         const {slug} = req.params;

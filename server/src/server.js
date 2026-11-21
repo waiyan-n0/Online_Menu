@@ -3,14 +3,14 @@ const express = require('express');
 const mongoose = require('mongoose');
 const cors = require('cors');
 const path = require('path');
+const cloudinary = require("./utils/cloudinary");
 
 const app = express();
+const PORT = process.env.PORT || 3000;
+const MONGODB_URL = process.env.MONGODB_URL;
 
 app.use(cors());
 app.use(express.json());
-
-const PORT = process.env.PORT || 3000;
-const MONGODB_URL = process.env.MONGODB_URL;
 
 app.use('/menu',require('./routes/menuRoutes'));
 app.use('/admin', require('./routes/adminRoutes'));

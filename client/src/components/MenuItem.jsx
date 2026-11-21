@@ -21,10 +21,15 @@ const MenuItem = ({ submenu, isEditMode }) => {
 
     const handleFileChange = (e) => {
         const file = e.target.files[0];
+
         if (!file) return;
         if (file.size > 5 * 1024 * 1024) {
             alert('File is too large! Maximum limit is 5MB.');
+            e.target.value = '';
             return;
+        }
+        if (imgUrl) {
+            URL.revokeObjectURL(imgUrl);
         }
         setImgFile(file);
         setImgUrl(URL.createObjectURL(file));
@@ -86,10 +91,12 @@ const MenuItem = ({ submenu, isEditMode }) => {
         }
     }, [isModalOpen]);
 
+
     const handleSubmit = async (e) => {
         e.preventDefault();
-        if (!itemName.trim() || variants.length === 0 || !submenu) return;
-
+        if (!itemName.trim() || variants.length === 0 || !submenu) {
+            return;
+        }
         for (const v of variants) {
             if (!v.price || Number(v.price) <= 0) {
                 alert("Please enter a valid price for all options.");
@@ -100,30 +107,36 @@ const MenuItem = ({ submenu, isEditMode }) => {
         setLoading(true);
         try {
             const formData = new FormData();
-            formData.append('name', itemName);
+            formData.append('name', itemName.trim());
             formData.append('variants', JSON.stringify(variants));
-            if (imgFile) formData.append('image', imgFile);
 
-            const response = await fetch(`${API_URL}/menu/${slug}/${submenu}/create-menu`, {
-                method: 'POST',
-                body: formData,
-            });
+            if (imgFile) {
+                formData.append('image', imgFile);
+            }
+            const response = await fetch(`${API_URL}/menu/${slug}/${submenu}/create-menu`,
+                {
+                    method: 'POST',
+                    body: formData
+                }
+            );
 
             const data = await response.json();
-
             if (!response.ok || !data.con) {
-                console.error('Error creating menu item:', data);
+                alert(data.msg || data.message || 'Failed to create menu item!');
                 return;
             }
             setMenuItems(prev => [...prev, data.result]);
-            setSelectedVariants(prev => ({ ...prev, [data.result._id]: 0 }));
+            setSelectedVariants(prev => ({...prev, [data.result._id]: 0}));
+
             setIsModalOpen(false);
             setItemName('');
             setVariants([{ option: '', price: '' }]);
             setImgUrl('');
             setImgFile(null);
+
         } catch (err) {
             console.error('Network error:', err);
+            alert('Unable to connect to the server!');
         } finally {
             setLoading(false);
         }
@@ -173,7 +186,7 @@ const MenuItem = ({ submenu, isEditMode }) => {
                         return (
                             <div key={item._id} className="group bg-white border border-black rounded-xl overflow-hidden hover:border-blue-600 transition-colors flex flex-col justify-between">
                                 <div className="w-full h-52 overflow-hidden bg-black relative border-b border-black">
-                                    <img className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" alt={item.name} src={item.image || "placeholder-image-url.jpg"} />
+                                    <img className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" alt={item.name} src={item.image?.url || "placeholder-image-url.jpg"} />
 
                                     {isEditMode && (
                                         <button onClick={() => handleDelete(item._id)}
@@ -274,19 +287,26 @@ const MenuItem = ({ submenu, isEditMode }) => {
 
                             <div>
                                 <label className="block text-xs font-bold text-black uppercase tracking-wide mb-2">Image</label>
-                                <label className="border-2 border-dashed border-black rounded-xl p-6 hover:border-blue-600 transition-colors group cursor-pointer flex flex-col items-center justify-center space-y-1 bg-white text-black">
+                                <label
+                                    className="border-2 border-dashed border-black rounded-xl p-6 hover:border-blue-600 transition-colors group cursor-pointer flex flex-col items-center justify-center space-y-1 bg-white text-black">
                                     {imgUrl ? (
-                                        <img src={imgUrl} alt="Preview" className="w-full h-32 object-cover rounded-lg border border-black" />
+                                        <img src={imgUrl} alt="Preview"
+                                             className="w-full h-32 object-cover rounded-lg border border-black"/>
                                     ) : (
                                         <>
-                                            <svg className="w-8 h-8 text-black group-hover:text-blue-600 transition-colors" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+                                            <svg
+                                                className="w-8 h-8 text-black group-hover:text-blue-600 transition-colors"
+                                                fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+                                                      d="M12 4v16m8-8H4"/>
                                             </svg>
                                             <p className="text-sm font-medium text-black">Click to Upload Image</p>
                                             <p className="text-xs text-black">PNG, JPG up to 5MB</p>
                                         </>
                                     )}
-                                    <input type="file" name="image" accept="image/png, image/jpeg" className="hidden" onChange={handleFileChange} />
+                                    <input type="file" name="image" accept="image/jpeg, image/png, image/webp" className="hidden"
+                                        onChange={handleFileChange}
+                                    />
                                 </label>
                             </div>
 
