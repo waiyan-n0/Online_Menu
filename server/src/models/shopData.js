@@ -6,13 +6,14 @@ const shopDataSchema = new mongoose.Schema({
     tag: {type: String},
     location: {type: String},
     phone: {type: [String]},
-    logo: {type: String},
+    image: {
+        url: {type: String, default: ''},
+        public_id: {type: String, default: ''}
+    },
     socialMedia: {type: [String]},
     adminUsername: { type: String, required: true },
     adminPassword: { type: String, required: true },
 }, {timestamps: true});
-
-//console.trace('--- SHOP MODEL IS BEING COMPILED HERE ---');
 
 const shop = mongoose.model('shop', shopDataSchema);
 

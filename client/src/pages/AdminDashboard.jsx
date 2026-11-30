@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import {Store, Plus, MapPin, Phone, ExternalLink, RefreshCw, AlertCircle, Pencil, QrCode, Copy, Check, Download, X, ShieldCheck,} from 'lucide-react';
+import { Store, Plus, MapPin, Phone, ExternalLink, RefreshCw, AlertCircle, Pencil, QrCode, Copy, Check, Download, X, ShieldCheck, Trash2 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 
 const AdminDashboard = () => {
@@ -10,6 +10,7 @@ const AdminDashboard = () => {
     const [errorMsg, setErrorMsg] = useState('');
     const [selectedShop, setSelectedShop] = useState(null);
     const [copiedKey, setCopiedKey] = useState(null);
+    const [deletingSlug, setDeletingSlug] = useState(null);
 
     const fetchShops = async () => {
         setLoadingShops(true);
@@ -18,7 +19,7 @@ const AdminDashboard = () => {
             const response = await fetch(`${API_URL}/admin/shops`);
             const data = await response.json();
             if (!response.ok) {
-                return new Error(data.message || 'Failed to load shops');
+                throw new Error(data.msg || data.message || 'Failed to load shops');
             }
             const list = Array.isArray(data) ? data : Array.isArray(data.result) ? data.result : Array.isArray(data.shops) ? data.shops : [];
             setShops(list);
@@ -38,6 +39,43 @@ const AdminDashboard = () => {
         navigate('/admin/create-shop', {
             state: { shopData: shopItem },
         });
+    };
+
+    const handleDeleteShop = async (shopItem) => {
+        const shopId = shopItem._id || shopItem.id;
+        const identifier = shopItem.slug || shopId;
+        if (!window.confirm(`Are you sure you want to delete "${shopItem.name}"? This action cannot be undone.`)) {
+            return;
+        }
+
+        setDeletingSlug(identifier);
+        setErrorMsg('');
+        try {
+            const token = localStorage.getItem('token');
+            const response = await fetch(`${API_URL}/admin/shops/${shopItem.slug || shopId}`, {
+                method: 'DELETE',
+                headers: {
+                    'Content-Type': 'application/json',
+                    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+                },
+                body: JSON.stringify({ id: shopId, slug: shopItem.slug }),
+            });
+            const data = await response.json();
+
+            if (!response.ok || data.con === false) {
+                throw new Error(data.msg || data.message || 'Failed to delete shop');
+            }
+
+            setShops((prev) => prev.filter((item) => (item._id || item.id || item.slug) !== (shopItem._id || shopItem.id || shopItem.slug)));
+            if (selectedShop && (selectedShop._id || selectedShop.id || selectedShop.slug) === (shopItem._id || shopItem.id || shopItem.slug)) {
+                setSelectedShop(null);
+            }
+        } catch (err) {
+            console.error('Error deleting shop:', err);
+            setErrorMsg(err.message || 'Could not delete shop.');
+        } finally {
+            setDeletingSlug(null);
+        }
     };
 
     const getShopLinks = (shopItem) => {
@@ -109,14 +147,14 @@ const AdminDashboard = () => {
                                 onClick={() => navigate('/admin/create-shop')}
                         >
                             <Plus className="w-4 h-4" />
-                            Create Shop
+                            Create New
                         </button>
                     </div>
                 </div>
 
                 {errorMsg && (
-                    <div className="flex items-center gap-2 px-4 py-3 rounded-lg text-sm font-medium bg-black text-white border border-black">
-                        <AlertCircle className="w-4 h-4 shrink-0 text-blue-500" />
+                    <div className="flex items-center gap-2 px-4 py-3 rounded-lg text-sm font-medium bg-red-600 text-white border border-black">
+                        <AlertCircle className="w-4 h-4 shrink-0" />
                         <span>{errorMsg}</span>
                     </div>
                 )}
@@ -138,76 +176,90 @@ const AdminDashboard = () => {
                         </div>
                     ) : (
                         <div className="divide-y divide-black">
-                            {shops.map((shopItem, idx) => (
-                                <div key={shopItem._id || shopItem.id || shopItem.slug || idx} className="py-4 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                                    <div className="flex items-start gap-3.5">
-                                        {shopItem.logo ? (
-                                            <img src={shopItem.logo} alt={shopItem.name}
-                                                className="w-12 h-12 rounded-full object-cover border border-black shrink-0"
-                                            />
-                                        ) : (
-                                            <div className="w-12 h-12 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold text-base shrink-0">
-                                                {shopItem.name?.charAt(0)?.toUpperCase() || 'S'}
-                                            </div>
-                                        )}
+                            {shops.map((shopItem, idx) => {
+                                const identifier = shopItem.slug || shopItem._id || shopItem.id;
+                                const isDeleting = deletingSlug === identifier;
+                                const logoUrl = shopItem.image?.url?.trim() || (typeof shopItem.logo === 'string' ? shopItem.logo.trim() : '');
 
-                                        <div className="space-y-1">
-                                            <div className="flex items-center gap-2 flex-wrap">
-                                                <h2 className="font-bold text-black text-base">
-                                                    {shopItem.name}
-                                                </h2>
-                                                <span className="text-xs font-mono px-2 py-0.5 rounded-md border border-black bg-white text-black">
-                                                    /{shopItem.slug}
-                                                </span>
-                                            </div>
+                                return (
+                                    <div key={shopItem._id || shopItem.id || shopItem.slug || idx} className="relative py-5 first:pt-1 last:pb-1 pr-10 flex flex-col justify-between gap-4 min-h-28">
+                                        <button type="button" disabled={isDeleting} title="Delete Shop"
+                                                className="absolute right-0 p-1.5 rounded-lg bg-red-600 hover:bg-red-700 disabled:opacity-60 text-white transition-colors cursor-pointer"
+                                                onClick={() => handleDeleteShop(shopItem)}
+                                        >
+                                            <Trash2 className="w-4 h-4" />
+                                        </button>
 
-                                            {shopItem.tag && (
-                                                <p className="text-xs text-black">{shopItem.tag}</p>
+                                        <div className="flex items-start gap-3.5">
+                                            {logoUrl ? (
+                                                <img src={logoUrl} alt={shopItem.name}
+                                                     className="w-12 h-12 rounded-full object-cover border border-black shrink-0"
+                                                />
+                                            ) : (
+                                                <div className="w-12 h-12 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold text-base shrink-0">
+                                                    {shopItem.name?.charAt(0)?.toUpperCase() || 'S'}
+                                                </div>
                                             )}
 
-                                            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-black pt-0.5">
-                                                {shopItem.location && (
-                                                    <span className="inline-flex items-center gap-1">
-                                                        <MapPin className="w-3.5 h-3.5 text-blue-600" />
-                                                        {shopItem.location}
+                                            <div className="space-y-1">
+                                                <div className="flex items-center gap-2 flex-wrap">
+                                                    <h2 className="font-bold text-black text-base">
+                                                        {shopItem.name}
+                                                    </h2>
+                                                    <span className="text-xs font-mono px-2 py-0.5 rounded-md border border-black bg-white text-black">
+                                                        /{shopItem.slug}
                                                     </span>
+                                                </div>
+
+                                                {shopItem.tag && (
+                                                    <p className="text-xs text-black">{shopItem.tag}</p>
                                                 )}
-                                                {Array.isArray(shopItem.phone) && shopItem.phone.length > 0 && (
-                                                    <span className="inline-flex items-center gap-1">
-                                                        <Phone className="w-3.5 h-3.5 text-blue-600" />
-                                                        {shopItem.phone.join(', ')}
-                                                    </span>
-                                                )}
+
+                                                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-black pt-0.5">
+                                                    {shopItem.location && (
+                                                        <span className="inline-flex items-center gap-1">
+                                                            <MapPin className="w-3.5 h-3.5 text-blue-600" />
+                                                            {shopItem.location}
+                                                        </span>
+                                                    )}
+                                                    {Array.isArray(shopItem.phone) && shopItem.phone.length > 0 && (
+                                                        <span className="inline-flex items-center gap-1">
+                                                            <Phone className="w-3.5 h-3.5 text-blue-600" />
+                                                            {shopItem.phone.join(', ')}
+                                                        </span>
+                                                    )}
+                                                </div>
                                             </div>
                                         </div>
+
+                                        <div className="flex flex-wrap gap-2">
+                                            <button type="button" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-blue-600 text-black hover:text-white border border-black hover:border-blue-600 text-xs font-semibold transition-colors cursor-pointer"
+                                                    onClick={() => {
+                                                        setCopiedKey(null);
+                                                        setSelectedShop(shopItem);
+                                                    }}
+                                            >
+                                                <QrCode className="w-3.5 h-3.5" />
+                                                QR & Links
+                                            </button>
+
+                                            <button type="button" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-blue-600 text-black hover:text-white border border-black hover:border-blue-600 text-xs font-semibold transition-colors cursor-pointer"
+                                                    onClick={() => handleEditShop(shopItem)}
+                                            >
+                                                <Pencil className="w-3.5 h-3.5" />
+                                                Edit
+                                            </button>
+
+                                            <Link to={`/menu/${shopItem.slug}`} target="_blank"
+                                                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition-colors"
+                                            >
+                                                Open Menu
+                                                <ExternalLink className="w-3.5 h-3.5" />
+                                            </Link>
+                                        </div>
                                     </div>
-
-                                    <div className="flex flex-wrap items-center gap-2 shrink-0 self-end sm:self-center">
-                                        <button type="button" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-blue-600 text-black hover:text-white border border-black hover:border-blue-600 text-xs font-semibold transition-colors cursor-pointer"
-                                            onClick={() => {
-                                                setCopiedKey(null);
-                                                setSelectedShop(shopItem);
-                                            }}
-                                        >
-                                            <QrCode className="w-3.5 h-3.5" />
-                                            QR & Links
-                                        </button>
-
-                                        <button type="button" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-blue-600 text-black hover:text-white border border-black hover:border-blue-600 text-xs font-semibold transition-colors cursor-pointer"
-                                            onClick={() => handleEditShop(shopItem)}
-                                        ><Pencil className="w-3.5 h-3.5" />
-                                            Edit
-                                        </button>
-
-                                        <Link to={`/menu/${shopItem.slug}`} target="_blank"
-                                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition-colors"
-                                        >
-                                            Open Menu
-                                            <ExternalLink className="w-3.5 h-3.5" />
-                                        </Link>
-                                    </div>
-                                </div>
-                            ))}
+                                );
+                            })}
                         </div>
                     )}
                 </section>
@@ -215,10 +267,10 @@ const AdminDashboard = () => {
 
             {selectedShop && activeLinks && (
                 <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4"
-                    onClick={() => setSelectedShop(null)}
+                     onClick={() => setSelectedShop(null)}
                 >
                     <div className="bg-white text-black w-full max-w-xl rounded-xl border-2 border-black p-6 space-y-5"
-                        onClick={(e) => e.stopPropagation()}
+                         onClick={(e) => e.stopPropagation()}
                     >
                         <div className="flex items-center justify-between border-b border-black pb-3">
                             <div className="flex items-center gap-2.5">
@@ -236,7 +288,7 @@ const AdminDashboard = () => {
                             </div>
 
                             <button title="Close modal" type="button" className="p-1.5 rounded-lg bg-black hover:bg-blue-600 text-white transition-colors cursor-pointer"
-                                onClick={() => setSelectedShop(null)}
+                                    onClick={() => setSelectedShop(null)}
                             >
                                 <X className="w-4 h-4" />
                             </button>
@@ -245,10 +297,10 @@ const AdminDashboard = () => {
                         <div className="grid grid-cols-1 sm:grid-cols-12 gap-5 items-center">
                             <div className="sm:col-span-5 flex flex-col items-center justify-center p-4 border border-black rounded-xl bg-white space-y-3">
                                 <img className="w-44 h-44 object-contain border border-black rounded-lg p-1 bg-white"
-                                    src={activeLinks.qrImageUrl} alt={`QR Code for ${selectedShop.name}`}
+                                     src={activeLinks.qrImageUrl} alt={`QR Code for ${selectedShop.name}`}
                                 />
                                 <button type="button" className="w-full py-2 px-3 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                                    onClick={() => handleDownloadQR(activeLinks.qrImageUrl, selectedShop.slug)}
+                                        onClick={() => handleDownloadQR(activeLinks.qrImageUrl, selectedShop.slug)}
                                 >
                                     <Download className="w-3.5 h-3.5" />
                                     Download QR PNG
@@ -263,15 +315,15 @@ const AdminDashboard = () => {
                                     </label>
                                     <div className="flex items-center gap-1.5">
                                         <input type="text" readOnly className="flex-1 px-2.5 py-2 text-xs font-mono bg-white text-black border border-black rounded-lg focus:outline-none"
-                                            value={activeLinks.menuUrl}
+                                               value={activeLinks.menuUrl}
                                         />
                                         <button type="button" title="Copy Menu Link" className="p-2 rounded-lg border border-black bg-white text-black hover:bg-blue-600 hover:text-white hover:border-blue-600 transition-colors cursor-pointer"
-                                            onClick={() => handleCopy(activeLinks.menuUrl, 'menu')}
+                                                onClick={() => handleCopy(activeLinks.menuUrl, 'menu')}
                                         >
                                             {copiedKey === 'menu' ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
                                         </button>
                                         <a href={activeLinks.menuUrl}
-                                            target="_blank" rel="noreferrer" title="Open Menu" className="p-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white transition-colors"
+                                           target="_blank" rel="noreferrer" title="Open Menu" className="p-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white transition-colors"
                                         >
                                             <ExternalLink className="w-4 h-4" />
                                         </a>
@@ -285,7 +337,7 @@ const AdminDashboard = () => {
                                     </label>
                                     <div className="flex items-center gap-1.5">
                                         <input type="text" readOnly className="flex-1 px-2.5 py-2 text-xs font-mono bg-white text-black border border-black rounded-lg focus:outline-none"
-                                            value={activeLinks.adminUrl}
+                                               value={activeLinks.adminUrl}
                                         />
                                         <button type="button" title="Copy Admin Link" className="p-2 rounded-lg border border-black bg-white text-black hover:bg-blue-600 hover:text-white hover:border-blue-600 transition-colors cursor-pointer"
                                                 onClick={() => handleCopy(activeLinks.adminUrl, 'admin')}
@@ -293,7 +345,7 @@ const AdminDashboard = () => {
                                             {copiedKey === 'admin' ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
                                         </button>
                                         <a target="_blank" rel="noreferrer" title="Open Admin Link" className="p-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white transition-colors"
-                                            href={activeLinks.adminUrl}
+                                           href={activeLinks.adminUrl}
                                         >
                                             <ExternalLink className="w-4 h-4" />
                                         </a>

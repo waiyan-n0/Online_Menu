@@ -116,7 +116,7 @@ const Header = ({ slug, isEditMode }) => {
                 </div>
 
                 <div className="w-12 h-12 rounded-full overflow-hidden border-2 border-black shrink-0">
-                    <img src={shopData?.logo || test} alt="Shop Logo" className="w-full h-full object-cover" />
+                    <img src={shopData?.image?.url || test} alt="Shop Logo" className="w-full h-full object-cover" />
                 </div>
             </nav>
 

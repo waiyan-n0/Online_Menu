@@ -114,9 +114,7 @@ const createMenuItem = async (req, res, next) => {
         }
 
         parsedVariants = parsedVariants.map(v => ({
-            option: v.option && v.option.trim() !== ''
-                ? v.option.trim()
-                : 'Standard',
+            option: v.option && v.option.trim() !== '' ? v.option.trim() : 'Standard',
             price: Number(v.price)
         }));
 
