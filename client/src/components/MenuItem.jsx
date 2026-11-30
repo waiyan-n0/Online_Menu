@@ -4,6 +4,7 @@ import { useParams } from "react-router-dom";
 import Previous from "./Previous";
 import ScrollBack from "./ScrollBack";
 import Loading from "./Loading";
+import Alert from "./Alert.jsx";
 
 const MenuItem = ({ submenu, isEditMode }) => {
     const { slug } = useParams();
@@ -14,21 +15,28 @@ const MenuItem = ({ submenu, isEditMode }) => {
     const [itemName, setItemName] = useState('');
     const [variants, setVariants] = useState([{ option: '', price: '' }]);
     const [selectedVariants, setSelectedVariants] = useState({});
-    const [imgUrl, setImgUrl] = useState('');
+    const [imgUrl, setImgUrl] = useState(null);
     const [imgFile, setImgFile] = useState(null);
+    const [alertState, setAlertState] = useState({ type: 'error', error: null, message: '' });
 
     const API_URL = `http://${window.location.hostname}:3000`;
 
+    const clearAlert = () => setAlertState({ type: 'error', error: null, message: '' });
+
     const handleFileChange = (e) => {
-        const file = e.target.files[0];
+        const file = e.target.files?.[0];
 
         if (!file) return;
         if (file.size > 5 * 1024 * 1024) {
-            alert('File is too large! Maximum limit is 5MB.');
+            setAlertState({
+                type: 'warning',
+                error: 'File is too large! Maximum limit is 5MB.',
+                message: '',
+            });
             e.target.value = '';
             return;
         }
-        if (imgUrl) {
+        if (imgUrl && imgUrl.startsWith('blob:')) {
             URL.revokeObjectURL(imgUrl);
         }
         setImgFile(file);
@@ -38,7 +46,11 @@ const MenuItem = ({ submenu, isEditMode }) => {
     const handleAddVariantRow = () => {
         const hasEmptyOption = variants.some(v => !v.option.trim());
         if (hasEmptyOption) {
-            alert("You already have a standard (blank) option. Please specify a name for additional options (e.g. Small, Large).");
+            setAlertState({
+                type: 'warning',
+                error: 'You already have a standard (blank) option. Please specify a name for additional options (e.g. Small, Large).',
+                message: '',
+            });
             return;
         }
         setVariants([...variants, { option: '', price: '' }]);
@@ -53,7 +65,11 @@ const MenuItem = ({ submenu, isEditMode }) => {
         if (field === 'option' && !value.trim()) {
             const alreadyHasEmpty = updated.some((v, i) => i !== index && !v.option.trim());
             if (alreadyHasEmpty) {
-                alert("Only one standard option is allowed.");
+                setAlertState({
+                    type: 'warning',
+                    error: 'Only one standard option is allowed.',
+                    message: '',
+                });
                 return;
             }
         }
@@ -64,7 +80,7 @@ const MenuItem = ({ submenu, isEditMode }) => {
     const fetchMenuItems = async () => {
         if (!submenu) return;
         try {
-            const response = await fetch(`${API_URL}/menu/${slug}/${submenu}`);
+            const response = await fetch(`${API_URL}/menu/${slug}/${encodeURIComponent(submenu)}`);
             const data = await response.json();
             if (response.ok && data.con) {
                 setMenuItems(data.result || []);
@@ -75,9 +91,20 @@ const MenuItem = ({ submenu, isEditMode }) => {
                     }
                 });
                 setSelectedVariants(initialSelected);
+            } else {
+                setAlertState({
+                    type: 'error',
+                    error: data.msg || data.message || 'Failed to load menu items.',
+                    message: '',
+                });
             }
         } catch (err) {
             console.error("Error fetching menu items:", err);
+            setAlertState({
+                type: 'error',
+                error: err,
+                message: 'Network error while loading menu items.',
+            });
         }
     };
 
@@ -91,6 +118,16 @@ const MenuItem = ({ submenu, isEditMode }) => {
         }
     }, [isModalOpen]);
 
+    const resetModalForm = () => {
+        if (imgUrl && imgUrl.startsWith('blob:')) {
+            URL.revokeObjectURL(imgUrl);
+        }
+        setIsModalOpen(false);
+        setItemName('');
+        setVariants([{ option: '', price: '' }]);
+        setImgUrl(null);
+        setImgFile(null);
+    };
 
     const handleSubmit = async (e) => {
         e.preventDefault();
@@ -99,11 +136,17 @@ const MenuItem = ({ submenu, isEditMode }) => {
         }
         for (const v of variants) {
             if (!v.price || Number(v.price) <= 0) {
-                alert("Please enter a valid price for all options.");
+                resetModalForm();
+                setAlertState({
+                    type: 'warning',
+                    error: 'Please enter a valid price greater than 0 for all options.',
+                    message: '',
+                });
                 return;
             }
         }
 
+        clearAlert();
         setLoading(true);
         try {
             const formData = new FormData();
@@ -113,30 +156,54 @@ const MenuItem = ({ submenu, isEditMode }) => {
             if (imgFile) {
                 formData.append('image', imgFile);
             }
-            const response = await fetch(`${API_URL}/menu/${slug}/${submenu}/create-menu`,
-                {
-                    method: 'POST',
-                    body: formData
-                }
-            );
+
+            const token = localStorage.getItem('token');
+            const response = await fetch(`${API_URL}/menu/${slug}/${encodeURIComponent(submenu)}/create-menu`, {
+                method: 'POST',
+                headers: {
+                    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+                },
+                body: formData,
+            });
 
             const data = await response.json();
-            if (!response.ok || !data.con) {
-                alert(data.msg || data.message || 'Failed to create menu item!');
+            if (response.status === 401) {
+                localStorage.removeItem('token');
+                resetModalForm();
+                setAlertState({
+                    type: 'warning',
+                    error: 'Your session expired or is missing. Please log in again!',
+                    message: '',
+                });
                 return;
             }
+
+            if (!response.ok || !data.con) {
+                resetModalForm();
+                setAlertState({
+                    type: 'error',
+                    error: data.msg || data.message || 'Failed to create menu item.',
+                    message: '',
+                });
+                return;
+            }
+
             setMenuItems(prev => [...prev, data.result]);
-            setSelectedVariants(prev => ({...prev, [data.result._id]: 0}));
-
-            setIsModalOpen(false);
-            setItemName('');
-            setVariants([{ option: '', price: '' }]);
-            setImgUrl('');
-            setImgFile(null);
-
+            setSelectedVariants(prev => ({ ...prev, [data.result._id]: 0 }));
+            resetModalForm();
+            setAlertState({
+                type: 'success',
+                error: null,
+                message: 'Menu item created successfully!',
+            });
         } catch (err) {
             console.error('Network error:', err);
-            alert('Unable to connect to the server!');
+            resetModalForm();
+            setAlertState({
+                type: 'error',
+                error: err,
+                message: 'Unable to connect to the server while creating menu item.',
+            });
         } finally {
             setLoading(false);
         }
@@ -144,27 +211,66 @@ const MenuItem = ({ submenu, isEditMode }) => {
 
     const handleDelete = async (itemId) => {
         if (!window.confirm("Are you sure you want to delete this menu item?")) return;
+
+        clearAlert();
         try {
-            const response = await fetch(`${API_URL}/menu/${slug}/${submenu}/delete-menu`, {
+            const token = localStorage.getItem('token');
+            const response = await fetch(`${API_URL}/menu/${slug}/${encodeURIComponent(submenu)}/delete-menu`, {
                 method: 'DELETE',
-                headers: { 'Content-Type': 'application/json' },
+                headers: {
+                    'Content-Type': 'application/json',
+                    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+                },
                 body: JSON.stringify({ id: itemId }),
             });
 
             const data = await response.json();
 
+            if (response.status === 401) {
+                localStorage.removeItem('token');
+                setAlertState({
+                    type: 'warning',
+                    error: 'Your session expired or is missing. Please log in again!',
+                    message: '',
+                });
+                return;
+            }
+
             if (!response.ok || !data.con) {
                 console.error('Error deleting menu item:', data);
+                setAlertState({
+                    type: 'error',
+                    error: data.msg || data.message || 'Failed to delete menu item.',
+                    message: '',
+                });
                 return;
             }
             setMenuItems(prev => prev.filter(item => item._id !== itemId));
+            setAlertState({
+                type: 'success',
+                error: null,
+                message: 'Menu item deleted successfully.',
+            });
         } catch (err) {
             console.error('Network error during deletion:', err);
+            setAlertState({
+                type: 'error',
+                error: err,
+                message: 'Network error while deleting menu item.',
+            });
         }
     };
 
     return (
         <div className="flex flex-col space-y-6 mt-4 mx-auto max-w-7xl px-4 py-2 bg-white text-black">
+            <Alert
+                type={alertState.type}
+                error={alertState.error}
+                message={alertState.message}
+                duration={alertState.type === 'success' ? 3000 : 0}
+                onClose={clearAlert}
+            />
+
             <div className="flex items-center justify-between">
                 <Previous />
             </div>
@@ -182,22 +288,30 @@ const MenuItem = ({ submenu, isEditMode }) => {
                         const activeVariantIndex = selectedVariants[item._id] ?? 0;
                         const currentVariant = item.variants?.[activeVariantIndex] || item.variants?.[0] || { price: item.price || 0, option: 'Standard' };
                         const hasMultipleVariants = item.variants && item.variants.length > 1;
+                        const itemImageUrl = item.image?.url?.trim();
 
                         return (
                             <div key={item._id} className="group bg-white border border-black rounded-xl overflow-hidden hover:border-blue-600 transition-colors flex flex-col justify-between">
-                                <div className="w-full h-52 overflow-hidden bg-black relative border-b border-black">
-                                    <img className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" alt={item.name} src={item.image?.url || "placeholder-image-url.jpg"} />
+                                <div className="w-full h-52 overflow-hidden bg-black relative border-b border-black flex items-center justify-center">
+                                    {itemImageUrl ? (
+                                        <img className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" alt={item.name} src={itemImageUrl} />
+                                    ) : (
+                                        <div className="flex flex-col items-center justify-center text-white gap-2">
+                                            <Utensils className="w-10 h-10 text-blue-500" />
+                                            <span className="text-xs font-medium">{item.name}</span>
+                                        </div>
+                                    )}
 
                                     {isEditMode && (
-                                        <button onClick={() => handleDelete(item._id)}
-                                                className="absolute top-3 right-3 bg-black hover:bg-blue-600 text-white border border-white p-2 rounded-lg cursor-pointer transition-colors" title="Delete menu item"
+                                        <button type="button" onClick={() => handleDelete(item._id)}
+                                                className="absolute top-3 right-3 bg-red-600 hover:bg-red-700 text-white border border-white p-2 rounded-lg cursor-pointer transition-colors" title="Delete menu item"
                                         >
                                             <Trash2 className="w-4 h-4" />
                                         </button>
                                     )}
                                     <div className="absolute bottom-3 right-3 bg-black px-3 py-1.5 rounded-lg border border-white">
                                         <span className="text-white font-bold text-xs sm:text-sm tracking-wide">
-                                            {currentVariant.price?.toFixed(0)} MMK
+                                            {Number(currentVariant.price || 0).toFixed(0)} MMK
                                         </span>
                                     </div>
                                 </div>
@@ -210,7 +324,7 @@ const MenuItem = ({ submenu, isEditMode }) => {
                                     {hasMultipleVariants && (
                                         <div className="grid grid-cols-2 gap-2 shrink-0">
                                             {item.variants.map((v, idx) => (
-                                                <button key={idx} onClick={() => setSelectedVariants(prev => ({ ...prev, [item._id]: idx }))}
+                                                <button type="button" key={idx} onClick={() => setSelectedVariants(prev => ({ ...prev, [item._id]: idx }))}
                                                         className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer border ${activeVariantIndex === idx ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-black border-black hover:bg-blue-600 hover:text-white hover:border-blue-600'}`}
                                                 >
                                                     {v.option && v.option !== 'Standard' ? v.option : `Option ${idx + 1}`}
@@ -226,7 +340,7 @@ const MenuItem = ({ submenu, isEditMode }) => {
             )}
             {isEditMode && (
                 <div className="fixed bottom-2 left-0 right-0 z-40 p-4 bg-white border-t border-black flex justify-center">
-                    <button className="w-full max-w-2xl flex justify-center items-center text-white bg-blue-600 hover:bg-blue-700 rounded-xl p-4 text-center font-semibold cursor-pointer transition-colors"
+                    <button type="button" className="w-full max-w-2xl flex justify-center items-center text-white bg-blue-600 hover:bg-blue-700 rounded-xl p-4 text-center font-semibold cursor-pointer transition-colors"
                             onClick={() => setIsModalOpen(true)}
                     >
                         <Plus className="mr-2 w-4 h-4" /> Add New Menu
@@ -241,8 +355,8 @@ const MenuItem = ({ submenu, isEditMode }) => {
                             <h3 className="text-sm font-bold flex items-center gap-2 text-black">
                                 <Utensils className="w-4 h-4 text-blue-600" /> Add Menu
                             </h3>
-                            <button className="p-1 bg-black text-white hover:bg-blue-600 rounded-lg transition-colors cursor-pointer"
-                                    onClick={() => setIsModalOpen(false)}>
+                            <button type="button" className="p-1 bg-black text-white hover:bg-blue-600 rounded-lg transition-colors cursor-pointer"
+                                    onClick={resetModalForm}>
                                 <X className="w-4 h-4" />
                             </button>
                         </div>
@@ -305,14 +419,14 @@ const MenuItem = ({ submenu, isEditMode }) => {
                                         </>
                                     )}
                                     <input type="file" name="image" accept="image/jpeg, image/png, image/webp" className="hidden"
-                                        onChange={handleFileChange}
+                                           onChange={handleFileChange}
                                     />
                                 </label>
                             </div>
 
                             <div className="pt-2 flex items-center gap-2">
                                 <button type="button" className="flex-1 py-2.5 bg-white hover:bg-black text-black hover:text-white border border-black font-medium rounded-lg text-xs transition-colors cursor-pointer"
-                                        onClick={() => setIsModalOpen(false)}>
+                                        onClick={resetModalForm}>
                                     Cancel
                                 </button>
                                 <button type="submit" className="flex-1 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-lg text-xs transition-colors cursor-pointer">

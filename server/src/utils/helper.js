@@ -14,7 +14,6 @@ const verifyToken = (req, res, next) => {
     if (!authHeader || !authHeader.startsWith('Bearer ')) {
         return res.status(401).json({ con: false, msg: 'Missing or invalid token' });
     }
-
     const rawToken = authHeader.split(' ')[1];
     try {
         req.user = Token.verify(rawToken);

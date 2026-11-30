@@ -142,7 +142,6 @@ const deleteShop = async (req, res, next) => {
         if (!deletedShop) {
             return res.status(404).json({ con: false, msg: 'Shop not found!' });
         }
-
         if (deletedShop.image?.public_id) {
             try {
                 await cloudinary.uploader.destroy(deletedShop.image.public_id);
@@ -150,7 +149,6 @@ const deleteShop = async (req, res, next) => {
                 console.error('Cloudinary delete error:', cloudinaryErr);
             }
         }
-
         return Msg(res, 'Shop deleted successfully!', deletedShop);
     } catch (err) {
         next(err);
@@ -158,6 +156,6 @@ const deleteShop = async (req, res, next) => {
 };
 
 module.exports = {
-    createShop, getAllShops, getShopDetailsBySlug, shopLogin, updateShop,
-    deleteShop
+    createShop, getAllShops, getShopDetailsBySlug, shopLogin,
+    updateShop, deleteShop
 };
