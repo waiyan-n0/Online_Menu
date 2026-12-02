@@ -14,7 +14,7 @@ const verifyToken = (req, res, next) => {
     if (!authHeader || !authHeader.startsWith('Bearer ')) {
         return res.status(401).json({ con: false, msg: 'Missing or invalid token' });
     }
-    const rawToken = authHeader.split(' ')[1];
+    const rawToken = authHeader.split(' ')[1]?.trim();
     try {
         req.user = Token.verify(rawToken);
         next();
@@ -23,10 +23,17 @@ const verifyToken = (req, res, next) => {
     }
 };
 
+const isSuperAdmin = (req, res, next) => {
+    if (!req.user || req.user.role !== 'superAdmin') {
+        return res.status(403).json({ con: false, msg: 'Admin access required' });
+    }
+    next();
+};
+
 const Msg = (res, msg='', result={}) =>{
     return res.status(200).json({con:true, msg:msg, result:result});
 }
 
 module.exports = {
-    Msg,Encoder,Token, verifyToken
+    Msg,Encoder,Token, verifyToken, isSuperAdmin
 }

@@ -1,5 +1,4 @@
-import React, { useState, useEffect } from 'react';
-import test from '../assets/hero.png';
+import React, { useState, useEffect, useRef } from 'react';
 import { MapPin, Phone, Pencil, Check, X, Globe } from 'lucide-react';
 import Error from '../pages/Error.jsx';
 import Alert from './Alert.jsx';
@@ -24,16 +23,39 @@ const getSocialLabel = (url) => {
 
 const Header = ({ slug, isEditMode }) => {
     const API_URL = `http://${window.location.hostname}:3000`;
+    const fileInputRef = useRef(null);
+
     const [shopData, setShopData] = useState(null);
     const [error, setError] = useState(false);
     const [isEditing, setIsEditing] = useState(false);
     const [formData, setFormData] = useState({
         tag: '', location: '', phone: '', socialMedia: ''
     });
+    const [logoFile, setLogoFile] = useState(null);
+    const [logoPreview, setLogoPreview] = useState('');
     const [isSaving, setIsSaving] = useState(false);
     const [alertState, setAlertState] = useState({ type: 'error', error: null, message: '' });
 
     const clearAlert = () => setAlertState({ type: 'error', error: null, message: '' });
+
+    const resetLogoSelection = () => {
+        if (logoPreview) {
+            URL.revokeObjectURL(logoPreview);
+        }
+        setLogoPreview('');
+        setLogoFile(null);
+        if (fileInputRef.current) {
+            fileInputRef.current.value = '';
+        }
+    };
+
+    useEffect(() => {
+        return () => {
+            if (logoPreview) {
+                URL.revokeObjectURL(logoPreview);
+            }
+        };
+    }, [logoPreview]);
 
     const getShopDetails = async () => {
         try {
@@ -57,7 +79,7 @@ const Header = ({ slug, isEditMode }) => {
         }
     }, [slug]);
 
-    const handleStartEditing = () => {
+    const enterEditState = () => {
         if (!shopData) return;
         clearAlert();
         setFormData({
@@ -69,8 +91,37 @@ const Header = ({ slug, isEditMode }) => {
         setIsEditing(true);
     };
 
+    const handleStartEditing = () => {
+        enterEditState();
+    };
+
+    const handleLogoPencilClick = () => {
+        if (!isEditing) {
+            enterEditState();
+        }
+        fileInputRef.current?.click();
+    };
+
+    const handleLogoFileChange = (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+
+        if (!file.type.startsWith('image/')) {
+            setAlertState({type: 'warning', error: 'Please select a valid image file (PNG, JPG, WEBP).',message: '',});
+            return;
+        }
+
+        if (logoPreview) {
+            URL.revokeObjectURL(logoPreview);
+        }
+        setLogoFile(file);
+        setLogoPreview(URL.createObjectURL(file));
+        clearAlert();
+    };
+
     const handleCancelEditing = () => {
         clearAlert();
+        resetLogoSelection();
         setIsEditing(false);
     };
 
@@ -80,57 +131,55 @@ const Header = ({ slug, isEditMode }) => {
         try {
             const formattedPhones = formData.phone.split(',').map(num => num.trim()).filter(Boolean);
             const formattedSocials = formData.socialMedia.split(',').map(link => link.trim()).filter(Boolean);
-            const payload = {
-                tag: formData.tag,
-                location: formData.location,
-                phone: formattedPhones,
-                socialMedia: formattedSocials
-            };
-
             const token = localStorage.getItem('token');
+
+            let requestBody;
+            const headers = {...(token ? { Authorization: `Bearer ${token}` } : {}),};
+
+            if (logoFile) {
+                const body = new FormData();
+                body.append('tag', formData.tag);
+                body.append('location', formData.location);
+                body.append('phone', JSON.stringify(formattedPhones));
+                body.append('socialMedia', JSON.stringify(formattedSocials));
+                body.append('image', logoFile);
+                requestBody = body;
+            } else {
+                headers['Content-Type'] = 'application/json';
+                requestBody = JSON.stringify({
+                    tag: formData.tag,
+                    location: formData.location,
+                    phone: formattedPhones,
+                    socialMedia: formattedSocials,
+                });
+            }
+
             const response = await fetch(`${API_URL}/menu/${slug}/update-shop`, {
                 method: 'PATCH',
-                headers: {
-                    'Content-Type': 'application/json',
-                    ...(token ? { Authorization: `Bearer ${token}` } : {}),
-                },
-                body: JSON.stringify(payload),
+                headers,
+                body: requestBody,
             });
             const data = await response.json();
 
             if (response.status === 401) {
                 localStorage.removeItem('token');
-                setAlertState({
-                    type: 'warning',
-                    error: 'Your admin session expired or is missing. Please log in again before saving shop changes.',
-                    message: '',
-                });
+                setAlertState({type: 'warning',error: 'Your admin session expired or is missing. Please log in again before saving shop changes.', message: '',});
                 return;
             }
 
             if (!response.ok || data.con === false) {
-                setAlertState({
-                    type: 'error',
-                    error: data.msg || data.message || 'Could not save shop profile changes.',
-                    message: '',
-                });
+                setAlertState({type: 'error', error: data.msg || data.message || 'Could not save shop profile changes.', message: '',});
                 return;
             }
 
             await getShopDetails();
+            resetLogoSelection();
             setIsEditing(false);
-            setAlertState({
-                type: 'success',
-                error: null,
-                message: 'Shop profile updated successfully!',
+            setAlertState({type: 'success', error: null, message: 'Shop profile updated successfully!',
             });
         } catch (err) {
             console.error("Network error during shop update:", err);
-            setAlertState({
-                type: 'error',
-                error: err,
-                message: 'Network error while saving shop profile. Check your connection and try again.',
-            });
+            setAlertState({type: 'error', error: err, message: 'Network error while saving shop profile. Check your connection and try again.',});
         } finally {
             setIsSaving(false);
         }
@@ -140,14 +189,16 @@ const Header = ({ slug, isEditMode }) => {
         return (<Error error={error} />)
     }
 
-    const logoSrc = shopData?.image?.url?.trim() || (typeof shopData?.logo === 'string' && shopData.logo.trim()) || test;
+    const savedLogoSrc = shopData?.image?.url?.trim() || (typeof shopData?.logo === 'string' && shopData.logo.trim()) || '';
+    const logoSrc = logoPreview || savedLogoSrc;
+    const shopInitial = shopData?.name?.trim()?.charAt(0)?.toUpperCase() || 'S';
     const socialLinks = Array.isArray(shopData?.socialMedia) ? shopData.socialMedia.filter(Boolean)
         : typeof shopData?.socialMedia === 'string' && shopData.socialMedia.trim() ? [shopData.socialMedia.trim()] : [];
 
     return (
         <header className="px-4 py-4 w-full mx-auto bg-white text-black border-b border-black">
             <Alert type={alertState.type} error={alertState.error} message={alertState.message}
-                duration={alertState.type === 'success' ? 3000 : 0} onClose={clearAlert}
+                   duration={alertState.type === 'success' ? 3000 : 0} onClose={clearAlert}
             />
 
             <nav className="flex items-center justify-between pb-3 border-b border-black">
@@ -157,8 +208,26 @@ const Header = ({ slug, isEditMode }) => {
                     </span>
                 </div>
 
-                <div className="w-12 h-12 rounded-full overflow-hidden border-2 border-black shrink-0">
-                    <img src={logoSrc} alt="Shop Logo" className="w-full h-full object-cover" />
+                <div className="relative w-12 h-12 shrink-0">
+                    <div className="w-12 h-12 rounded-full overflow-hidden border-2 border-black bg-blue-600 text-white flex items-center justify-center font-bold text-lg">
+                        {logoSrc ? (
+                            <img src={logoSrc} alt={`${shopData?.name || 'Shop'} Logo`} className="w-full h-full object-cover" />
+                        ) : (
+                            <span>{shopInitial}</span>
+                        )}
+                    </div>
+
+                    {isEditMode && (
+                        <>
+                            <input ref={fileInputRef} type="file" accept="image/*"
+                                onChange={handleLogoFileChange} className="hidden"
+                            />
+                            <button type="button" title="Change Shop Logo" className="absolute -bottom-1 -right-1 p-1 rounded-full bg-blue-600 hover:bg-blue-700 text-white border border-black transition-colors cursor-pointer"
+                                    onClick={handleLogoPencilClick}>
+                                <Pencil className="w-3 h-3" />
+                            </button>
+                        </>
+                    )}
                 </div>
             </nav>
 
@@ -242,17 +311,24 @@ const Header = ({ slug, isEditMode }) => {
                 </div>
 
                 {isEditing && (
-                    <div className="flex items-center justify-center gap-2 pt-2">
-                        <button type="button" className="flex items-center gap-1 bg-blue-600 hover:bg-blue-700 text-white px-4 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors"
-                                onClick={handleSaveAllChanges} disabled={isSaving}
-                        >
-                            <Check className="w-3.5 h-3.5" /> {isSaving ? 'Saving...' : 'Save Changes'}
-                        </button>
-                        <button type="button" disabled={isSaving} className="flex items-center gap-1 bg-white hover:bg-black text-black hover:text-white border border-black px-4 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors"
-                                onClick={handleCancelEditing}
-                        >
-                            <X className="w-3.5 h-3.5" /> Cancel
-                        </button>
+                    <div className="flex flex-col items-center gap-2 pt-2">
+                        {logoFile && (
+                            <span className="text-xs font-medium text-blue-600">
+                                Selected new logo: {logoFile.name}
+                            </span>
+                        )}
+                        <div className="flex items-center justify-center gap-2">
+                            <button type="button" className="flex items-center gap-1 bg-blue-600 hover:bg-blue-700 text-white px-4 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors"
+                                    onClick={handleSaveAllChanges} disabled={isSaving}
+                            >
+                                <Check className="w-3.5 h-3.5" /> {isSaving ? 'Saving...' : 'Save Changes'}
+                            </button>
+                            <button type="button" disabled={isSaving} className="flex items-center gap-1 bg-white hover:bg-black text-black hover:text-white border border-black px-4 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors"
+                                    onClick={handleCancelEditing}
+                            >
+                                <X className="w-3.5 h-3.5" /> Cancel
+                            </button>
+                        </div>
                     </div>
                 )}
             </section>

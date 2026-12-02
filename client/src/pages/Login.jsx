@@ -1,17 +1,30 @@
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import React, { useState } from "react";
+import { useNavigate, Link } from "react-router-dom";
+import { Store, ArrowLeft, Shield } from "lucide-react";
+import Alert from "../components/Alert.jsx";
 
 const Login = () => {
     const navigate = useNavigate();
     const [username, setUsername] = useState("");
     const [password, setPassword] = useState("");
-    const [errorMsg, setErrorMsg] = useState("");
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const [alertState, setAlertState] = useState({ type: "error", error: null, message: "" });
     const API_URL = `http://${window.location.hostname}:3000`;
+
+    const clearAlert = () => setAlertState({ type: "error", error: null, message: "" });
 
     const handleLogin = async (e) => {
         e.preventDefault();
-        setErrorMsg("");
+        if (!username.trim() || !password) {
+            setAlertState({
+                type: "warning",
+                error: "Please enter both username and password.",
+                message: "",
+            });
+            return;
+        }
+
+        clearAlert();
         setIsSubmitting(true);
         try {
             const response = await fetch(`${API_URL}/menu/login`, {
@@ -19,47 +32,105 @@ const Login = () => {
                 headers: {
                     "Content-Type": "application/json",
                 },
-                body: JSON.stringify({ username, password }),
+                body: JSON.stringify({
+                    username: username.trim(),
+                    password,
+                }),
             });
             const data = await response.json();
 
             if (!response.ok || data.con === false || !data.result?.token || !data.result?.slug) {
-                setErrorMsg(data.msg || data.message || "Invalid username or password.");
+                setAlertState({
+                    type: "error",
+                    error: data.msg || data.message || "Invalid username or password.",
+                    message: "",
+                });
                 return;
             }
+
             localStorage.setItem("token", data.result.token);
             localStorage.setItem("shopSlug", data.result.slug);
             navigate(`/menu/${data.result.slug}?mode#edit`);
         } catch (err) {
             console.error("Login error:", err);
-            setErrorMsg("Network error while logging in.");
+            setAlertState({
+                type: "error",
+                error: err,
+                message: "Network error while logging in.",
+            });
         } finally {
             setIsSubmitting(false);
         }
     };
 
     return (
-        <div className="min-h-screen bg-white text-black flex items-center justify-center px-4">
-            <form onSubmit={handleLogin}
-                className="flex flex-col gap-3 w-full max-w-sm p-6 bg-white border border-black rounded-xl"
+        <div className="min-h-screen bg-white text-black flex items-center justify-center px-4 py-8">
+            <Alert
+                type={alertState.type}
+                error={alertState.error}
+                message={alertState.message}
+                onClose={clearAlert}
+            />
+
+            <form
+                onSubmit={handleLogin}
+                className="flex flex-col gap-4 w-full max-w-sm p-6 sm:p-7 bg-white text-black border-2 border-black rounded-2xl"
             >
-                <h2 className="text-lg font-bold text-black mb-1">Admin Login</h2>
-                {errorMsg && (
-                    <p className="px-3 py-2 rounded-lg bg-red-600 text-white text-xs font-semibold">
-                        {errorMsg}
+                <div className="flex flex-col items-center text-center space-y-2 pb-1">
+                    <div className="p-3 rounded-xl bg-blue-600 text-white border border-black">
+                        <Store className="w-6 h-6" />
+                    </div>
+                    <h2 className="text-xl font-extrabold text-black">Shop Admin Login</h2>
+                    <p className="text-xs text-black">
+                        Sign in to manage your shop menu, categories, and items.
                     </p>
-                )}
+                </div>
 
-                <input type="text" name="username" placeholder="Username" required className="w-full px-3 py-2 bg-white text-black border border-black rounded-lg text-sm focus:outline-none focus:border-blue-600"
-                    value={username} onChange={(e) => setUsername(e.target.value)}
-                />
-                <input type="password" name="password" placeholder="Password" required className="w-full px-3 py-2 bg-white text-black border border-black rounded-lg text-sm focus:outline-none focus:border-blue-600"
-                    value={password} onChange={(e) => setPassword(e.target.value)}
-                />
+                <div className="space-y-1">
+                    <label className="block text-xs font-bold text-black">Username</label>
+                    <input
+                        type="text"
+                        name="username"
+                        autoComplete="username"
+                        placeholder="Enter shop username"
+                        required
+                        className="w-full px-3.5 py-2.5 bg-white text-black border border-black rounded-xl text-sm focus:outline-none focus:border-blue-600"
+                        value={username}
+                        onChange={(e) => setUsername(e.target.value)}
+                    />
+                </div>
 
-                <button type="submit" disabled={isSubmitting} className="w-full py-2.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white rounded-lg text-sm font-semibold transition-colors mt-2 cursor-pointer">
-                    {isSubmitting ? "Logging in..." : "Login"}
+                <div className="space-y-1">
+                    <label className="block text-xs font-bold text-black">Password</label>
+                    <input
+                        type="password"
+                        name="password"
+                        autoComplete="current-password"
+                        placeholder="Enter shop password"
+                        required
+                        className="w-full px-3.5 py-2.5 bg-white text-black border border-black rounded-xl text-sm focus:outline-none focus:border-blue-600"
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                    />
+                </div>
+
+                <button
+                    type="submit"
+                    disabled={isSubmitting}
+                    className="w-full py-2.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white border border-black rounded-xl text-sm font-bold transition-colors mt-1 cursor-pointer"
+                >
+                    {isSubmitting ? "Logging in..." : "Login to Menu"}
                 </button>
+
+                <div className="pt-3 border-t border-black flex items-center justify-between gap-2 text-xs font-semibold">
+                    <Link
+                        to="/"
+                        className="inline-flex items-center gap-1 text-black hover:text-blue-600 transition-colors"
+                    >
+                        <ArrowLeft className="w-3.5 h-3.5" />
+                        Back to Home
+                    </Link>
+                </div>
             </form>
         </div>
     );

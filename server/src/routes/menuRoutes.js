@@ -13,7 +13,7 @@ router.post('/:slug/create-cate', verifyToken, menuController.createCategory);
 router.post('/:slug/:category/create-subCate', verifyToken, menuController.createSubCategory);
 router.post('/:slug/:submenu/create-menu', verifyToken, upload.single('image'), menuController.createMenuItem);
 
-router.patch('/:slug/update-shop', verifyToken, shopController.updateShop);
+router.patch('/:slug/update-shop', verifyToken, upload.single('image'), shopController.updateShop);
 
 router.delete('/:slug/delete-category', verifyToken, menuController.deleteCategory);
 router.delete('/:slug/delete-submenu', verifyToken, menuController.deleteSubCategory);

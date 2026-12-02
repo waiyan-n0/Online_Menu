@@ -101,7 +101,7 @@ const CreateShop = () => {
     const buildShopLinks = (targetSlug, targetName) => {
         const origin = window.location.origin;
         const menuUrl = `${origin}/menu/${targetSlug}`;
-        const adminUrl = `${origin}/menu/${targetSlug}/login`;
+        const adminUrl = `${origin}/menu/login`;
         const qrImageUrl = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=10&data=${encodeURIComponent(menuUrl)}`;
 
         return {
@@ -120,7 +120,7 @@ const CreateShop = () => {
 
         const cleanedPhones = phones.map((p) => p.trim()).filter(Boolean);
         const cleanedSocials = socials.map((s) => s.trim()).filter(Boolean);
-        const token = localStorage.getItem('token');
+        const token = localStorage.getItem('adminToken');
 
         try {
             if (isEditing) {

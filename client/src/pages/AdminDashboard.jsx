@@ -1,31 +1,60 @@
 import React, { useState, useEffect } from 'react';
-import { Store, Plus, MapPin, Phone, ExternalLink, RefreshCw, AlertCircle, Pencil, QrCode, Copy, Check, Download, X, ShieldCheck, Trash2 } from 'lucide-react';
+import { Store, Plus, MapPin, Phone, ExternalLink, RefreshCw, Pencil, QrCode, Copy, Check, Download, X, ShieldCheck, Trash2, LogOut } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
+import Alert from '../components/Alert.jsx';
 
 const AdminDashboard = () => {
     const API_URL = `http://${window.location.hostname}:3000`;
     const navigate = useNavigate();
     const [shops, setShops] = useState([]);
     const [loadingShops, setLoadingShops] = useState(true);
-    const [errorMsg, setErrorMsg] = useState('');
+    const [alertState, setAlertState] = useState({ type: 'error', error: null, message: '' });
     const [selectedShop, setSelectedShop] = useState(null);
     const [copiedKey, setCopiedKey] = useState(null);
     const [deletingSlug, setDeletingSlug] = useState(null);
 
+    const clearAlert = () => setAlertState({ type: 'error', error: null, message: '' });
+
+    const handleLogout = () => {
+        localStorage.removeItem('adminToken');
+        setSelectedShop(null);
+        navigate('/admin/login', { replace: true });
+    };
+
     const fetchShops = async () => {
+        const token = localStorage.getItem('adminToken');
+        if (!token) {
+            setLoadingShops(false);
+            navigate('/admin/login', { replace: true });
+            return;
+        }
+
         setLoadingShops(true);
-        setErrorMsg('');
         try {
-            const response = await fetch(`${API_URL}/admin/shops`);
+            const response = await fetch(`${API_URL}/admin/shops`, {
+                method: 'GET',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${token}`,
+                },
+            });
+
             const data = await response.json();
-            if (!response.ok) {
-                throw new Error(data.msg || data.message || 'Failed to load shops');
+
+            if (response.status === 401 || response.status === 403) {
+                localStorage.removeItem('adminToken');
+                navigate('/admin/login', { replace: true });
+                return;
             }
-            const list = Array.isArray(data) ? data : Array.isArray(data.result) ? data.result : Array.isArray(data.shops) ? data.shops : [];
-            setShops(list);
+
+            if (!response.ok || data.con === false) {
+                throw new Error(data.msg || data.message || 'Failed to fetch shops');
+            }
+
+            setShops(Array.isArray(data.result) ? data.result : []);
         } catch (err) {
             console.error('Error fetching shops:', err);
-            setErrorMsg('Could not load existing shops.');
+            setAlertState({ type: 'error', error: err, message: 'Unable to load shops.' });
         } finally {
             setLoadingShops(false);
         }
@@ -48,19 +77,28 @@ const AdminDashboard = () => {
             return;
         }
 
+        const token = localStorage.getItem('adminToken');
+        if (!token) {
+            navigate('/admin/login', { replace: true });
+            return;
+        }
+
         setDeletingSlug(identifier);
-        setErrorMsg('');
+        clearAlert();
         try {
-            const token = localStorage.getItem('token');
-            const response = await fetch(`${API_URL}/admin/shops/${shopItem.slug || shopId}`, {
+            const response = await fetch(`${API_URL}/admin/shops/${encodeURIComponent(identifier)}`, {
                 method: 'DELETE',
                 headers: {
-                    'Content-Type': 'application/json',
-                    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+                    Authorization: `Bearer ${token}`,
                 },
-                body: JSON.stringify({ id: shopId, slug: shopItem.slug }),
             });
             const data = await response.json();
+
+            if (response.status === 401 || response.status === 403) {
+                localStorage.removeItem('adminToken');
+                navigate('/admin/login', { replace: true });
+                return;
+            }
 
             if (!response.ok || data.con === false) {
                 throw new Error(data.msg || data.message || 'Failed to delete shop');
@@ -70,9 +108,10 @@ const AdminDashboard = () => {
             if (selectedShop && (selectedShop._id || selectedShop.id || selectedShop.slug) === (shopItem._id || shopItem.id || shopItem.slug)) {
                 setSelectedShop(null);
             }
+            setAlertState({ type: 'success', error: null, message: `"${shopItem.name}" deleted successfully.` });
         } catch (err) {
             console.error('Error deleting shop:', err);
-            setErrorMsg(err.message || 'Could not delete shop.');
+            setAlertState({ type: 'error', error: err, message: err.message || 'Could not delete shop.' });
         } finally {
             setDeletingSlug(null);
         }
@@ -119,6 +158,10 @@ const AdminDashboard = () => {
 
     return (
         <div className="min-h-screen bg-white text-black px-4 py-8">
+            <Alert type={alertState.type} error={alertState.error} message={alertState.message} duration={alertState.type === 'success' ? 3000 : 0}
+                   onClose={clearAlert}
+            />
+
             <div className="max-w-5xl mx-auto space-y-6">
                 <div className="flex flex-wrap items-center justify-between gap-4 border-b border-black pb-4">
                     <div className="flex items-center gap-3">
@@ -135,7 +178,7 @@ const AdminDashboard = () => {
                         </div>
                     </div>
 
-                    <div className="flex items-center gap-2.5">
+                    <div className="flex flex-wrap items-center gap-2.5">
                         <button type="button" className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-white border border-black text-sm font-medium text-black hover:bg-blue-600 hover:text-white hover:border-blue-600 transition-colors cursor-pointer"
                                 onClick={fetchShops}
                         >
@@ -149,15 +192,15 @@ const AdminDashboard = () => {
                             <Plus className="w-4 h-4" />
                             Create New
                         </button>
+
+                        <button type="button" className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white border border-black text-sm font-semibold transition-colors cursor-pointer"
+                                onClick={handleLogout}
+                        >
+                            <LogOut className="w-4 h-4" />
+                            Logout
+                        </button>
                     </div>
                 </div>
-
-                {errorMsg && (
-                    <div className="flex items-center gap-2 px-4 py-3 rounded-lg text-sm font-medium bg-red-600 text-white border border-black">
-                        <AlertCircle className="w-4 h-4 shrink-0" />
-                        <span>{errorMsg}</span>
-                    </div>
-                )}
 
                 <section className="bg-white rounded-xl border border-black p-6">
                     {loadingShops ? (
