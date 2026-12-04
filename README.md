@@ -6,20 +6,19 @@ A full-stack multi-tenant digital menu platform built with **React**, **Tailwind
 
 ## Key Features
 
-- **Multi-Tenant Shop Architecture:** Unique shop slugs (`/menu/:slug`) with separate authentication flows for super admins (`adminToken`) and shop owners (`token`).
-- **Super Admin Dashboard & Onboarding:** Create and edit shops, inspect generated customer menu links, shop login links, and downloadable QR codes, and delete shops with automatic Cloudinary logo cleanup.
-- **Shop Profile & Logo Management:** Update taglines, locations, phone numbers, social links, and shop logos via Cloudinary stream uploads with fallback letter avatars when no logo image is set.
-- **Responsive UI & Alerts:** Styled with a consistent black, white, blue, and red Tailwind CSS palette, dynamic `Alert` notifications, and password visibility toggles on login forms.
-- **Landing Page & Direct Contact:** Public landing page featuring scannable QR menu benefits and direct Viber/Telegram contact cards.
-
+- **Multi-Tenant Shop Architecture:** Unique shop slugs (`/menu/:slug`) with separate (jwt)authentication flows for super admins and shop owners.
+- **Super Admin Dashboard & Onboarding:** Create and edit shops, inspect generated customer menu links, shop login links, and downloadable QR codes, and deleting shops.
+- **Online Menu Management:** For shop owners(admins), they can create their own custom menu and set the prices.Also modify the shop information and logo.
+- **Responsive UI** Styled with a consistent black, white, blue, and red Tailwind CSS palette, dynamic notifications.And also target to mobile view.
+- **Landing Page & Direct Contact:** Public landing page featuring scannable QR menu benefits and direct Viber/Telegram contact cards for test users or customers.
 ---
 
 ## Tech Stack
 
 ### Frontend
-- **React** (with React Router)
+- **React** 
 - **Tailwind CSS**
-- **Lucide React** (icons)
+- **Lucide React**
 - **Vite**
 
 ### Backend
