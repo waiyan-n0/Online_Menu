@@ -22,7 +22,7 @@ const getSocialLabel = (url) => {
 };
 
 const Header = ({ slug, isEditMode }) => {
-    const API_URL = import.meta.env.VITE_API_URL || `http://${window.location.hostname}:3000`;
+    const API_URL = import.meta.env.VITE_API_URL;
     const fileInputRef = useRef(null);
 
     const [shopData, setShopData] = useState(null);

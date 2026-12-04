@@ -13,7 +13,7 @@ const SubCategory = ({ slug, isEditMode, selectedCategory }) => {
     const [alertState, setAlertState] = useState({ type: 'error', error: null, message: '' });
 
     const inputRef = useRef(null);
-    const API_URL = `http://${window.location.hostname}:3000`;
+    const API_URL = import.meta.env.VITE_API_URL;
 
     const clearAlert = () => setAlertState({ type: 'error', error: null, message: '' });
 
@@ -26,11 +26,7 @@ const SubCategory = ({ slug, isEditMode, selectedCategory }) => {
             const data = await response.json();
 
             if (!response.ok || !data.con) {
-                setAlertState({
-                    type: 'error',
-                    error: data.msg || data.message || 'Failed to load subcategories.',
-                    message: '',
-                });
+                setAlertState({type: 'error', error: data.msg || data.message || 'Failed to load subcategories.', message: '',});
                 return;
             }
             const fetchedSubs = data.result?.subCategory || [];
@@ -41,11 +37,7 @@ const SubCategory = ({ slug, isEditMode, selectedCategory }) => {
                 setModalCategory((prev) => prev || fetchedCats[0].name);
             }
         } catch (err) {
-            setAlertState({
-                type: 'error',
-                error: err,
-                message: 'Network error while loading subcategories.',
-            });
+            setAlertState({type: 'error', error: err, message: 'Network error while loading subcategories.',});
         }
     };
 
@@ -90,40 +82,24 @@ const SubCategory = ({ slug, isEditMode, selectedCategory }) => {
             if (response.status === 401) {
                 localStorage.removeItem('token');
                 setIsModalOpen(false);
-                setAlertState({
-                    type: 'warning',
-                    error: 'Your session expired or is missing. Please log in again!',
-                    message: '',
-                });
+                setAlertState({type: 'warning', error: 'Your session expired or is missing. Please log in again!', message: '',});
                 return;
             }
 
             if (!response.ok || !data.con) {
                 setIsModalOpen(false);
-                setAlertState({
-                    type: 'error',
-                    error: data.msg || data.message || 'Could not create subcategory.',
-                    message: '',
-                });
+                setAlertState({type: 'error', error: data.msg || data.message || 'Could not create subcategory.', message: '',});
                 return;
             }
 
             setAllSubCategories(prev => [...prev, data.result]);
             setIsModalOpen(false);
             setSubCategoryName('');
-            setAlertState({
-                type: 'success',
-                error: null,
-                message: 'Subcategory created successfully!',
-            });
+            setAlertState({type: 'success', error: null, message: 'Subcategory created successfully!',});
         } catch (err) {
             console.error(err);
             setIsModalOpen(false);
-            setAlertState({
-                type: 'error',
-                error: err,
-                message: 'Network error while creating subcategory.',
-            });
+            setAlertState({type: 'error', error: err, message: 'Network error while creating subcategory.',});
         }
     };
 
@@ -159,48 +135,26 @@ const SubCategory = ({ slug, isEditMode, selectedCategory }) => {
 
             if (response.status === 401) {
                 localStorage.removeItem('token');
-                setAlertState({
-                    type: 'warning',
-                    error: 'Your session expired or is missing. Please log in again!',
-                    message: '',
-                });
+                setAlertState({type: 'warning', error: 'Your session expired or is missing. Please log in again!', message: '',});
                 return;
             }
 
             if (!response.ok || !data.con) {
                 console.error('Error deleting sub category :', data);
-                setAlertState({
-                    type: 'error',
-                    error: data.msg || data.message || 'Could not delete subcategory.',
-                    message: '',
-                });
+                setAlertState({type: 'error', error: data.msg || data.message || 'Could not delete subcategory.', message: '',});
                 return;
             }
             setAllSubCategories(prev => prev.filter(item => item._id !== Id));
-            setAlertState({
-                type: 'success',
-                error: null,
-                message: 'Subcategory deleted successfully.',
-            });
+            setAlertState({type: 'success', error: null, message: 'Subcategory deleted successfully.',});
         } catch (err) {
             console.error('Network error during deletion:', err);
-            setAlertState({
-                type: 'error',
-                error: err,
-                message: 'Network error while deleting subcategory.',
-            });
+            setAlertState({type: 'error', error: err, message: 'Network error while deleting subcategory.',});
         }
     };
 
     return (
         <div className='flex flex-col space-y-4 mt-4 mx-4 p-4 bg-white text-black'>
-            <Alert
-                type={alertState.type}
-                error={alertState.error}
-                message={alertState.message}
-                duration={alertState.type === 'success' ? 3000 : 0}
-                onClose={clearAlert}
-            />
+            <Alert type={alertState.type} error={alertState.error} message={alertState.message} duration={alertState.type === 'success' ? 3000 : 0} onClose={clearAlert}/>
 
             {filteredSubCategories.length === 0 ? (
                 <div className='bg-white border border-black rounded-xl p-6 text-center text-black'>
