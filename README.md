@@ -34,23 +34,22 @@ A full-stack multi-tenant digital menu platform built with **React**, **Tailwind
 
 ```text
 Online_Menu/
-├── backend/              # Express API, controllers, routes, models, middleware
+├── server/
 │   ├── controllers/
 │   ├── middlewares/
 │   ├── models/
+│   ├── upload/
 │   ├── routes/
 │   └── utils/
-├── frontend/             # React + Vite application
+├── client/
 │   ├── src/
 │   │   ├── components/
-│   │   ├── context/
+│   │   ├── assets/
 │   │   ├── pages/
 │   │   └── App.jsx
 │   └── package.json
 └── README.md
 ```
-
-*(Adjust folder names if your backend and frontend live at the root or in separate directories.)*
 
 ---
 
@@ -66,7 +65,7 @@ cd Online_Menu
 ### 2. Backend Setup
 
 ```bash
-cd backend
+cd server
 npm install
 ```
 
@@ -87,7 +86,7 @@ CLOUDINARY_API_SECRET=your_cloudinary_api_secret
 Start the backend server:
 
 ```bash
-npm run dev
+node --watch src/server.js
 ```
 
 *(Use `npm start` if your `package.json` defines `start` instead of `dev`.)*
@@ -97,7 +96,7 @@ npm run dev
 Open a new terminal in the project root:
 
 ```bash
-cd frontend
+cd client
 npm install
 ```
 
@@ -110,7 +109,7 @@ VITE_API_URL=http://localhost:3000
 Start the frontend development server:
 
 ```bash
-npm run dev
+npm run dev -- --host
 ```
 
 ---
