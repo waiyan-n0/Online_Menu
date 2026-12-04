@@ -4,12 +4,13 @@ import { Link, useNavigate } from 'react-router-dom';
 import Alert from '../components/Alert.jsx';
 
 const AdminDashboard = () => {
-    const API_URL = `http://${window.location.hostname}:3000`;
+    const API_URL = import.meta.env.VITE_API_URL || `http://${window.location.hostname}:3000`;
     const navigate = useNavigate();
     const [shops, setShops] = useState([]);
     const [loadingShops, setLoadingShops] = useState(true);
     const [alertState, setAlertState] = useState({ type: 'error', error: null, message: '' });
     const [selectedShop, setSelectedShop] = useState(null);
+    const [shopToDelete, setShopToDelete] = useState(null);
     const [copiedKey, setCopiedKey] = useState(null);
     const [deletingSlug, setDeletingSlug] = useState(null);
 
@@ -18,6 +19,7 @@ const AdminDashboard = () => {
     const handleLogout = () => {
         localStorage.removeItem('adminToken');
         setSelectedShop(null);
+        setShopToDelete(null);
         navigate('/admin/login', { replace: true });
     };
 
@@ -70,15 +72,26 @@ const AdminDashboard = () => {
         });
     };
 
-    const handleDeleteShop = async (shopItem) => {
+    const openDeleteConfirm = (shopItem) => {
+        clearAlert();
+        setShopToDelete(shopItem);
+    };
+
+    const closeDeleteConfirm = () => {
+        if (deletingSlug) return;
+        setShopToDelete(null);
+    };
+
+    const confirmDeleteShop = async () => {
+        if (!shopToDelete) return;
+
+        const shopItem = shopToDelete;
         const shopId = shopItem._id || shopItem.id;
         const identifier = shopItem.slug || shopId;
-        if (!window.confirm(`Are you sure you want to delete "${shopItem.name}"? This action cannot be undone.`)) {
-            return;
-        }
 
         const token = localStorage.getItem('adminToken');
         if (!token) {
+            setShopToDelete(null);
             navigate('/admin/login', { replace: true });
             return;
         }
@@ -96,6 +109,7 @@ const AdminDashboard = () => {
 
             if (response.status === 401 || response.status === 403) {
                 localStorage.removeItem('adminToken');
+                setShopToDelete(null);
                 navigate('/admin/login', { replace: true });
                 return;
             }
@@ -108,6 +122,7 @@ const AdminDashboard = () => {
             if (selectedShop && (selectedShop._id || selectedShop.id || selectedShop.slug) === (shopItem._id || shopItem.id || shopItem.slug)) {
                 setSelectedShop(null);
             }
+            setShopToDelete(null);
             setAlertState({ type: 'success', error: null, message: `"${shopItem.name}" deleted successfully.` });
         } catch (err) {
             console.error('Error deleting shop:', err);
@@ -228,7 +243,7 @@ const AdminDashboard = () => {
                                     <div key={shopItem._id || shopItem.id || shopItem.slug || idx} className="relative py-5 first:pt-1 last:pb-1 pr-10 flex flex-col justify-between gap-4 min-h-28">
                                         <button type="button" disabled={isDeleting} title="Delete Shop"
                                                 className="absolute right-0 p-1.5 rounded-lg bg-red-600 hover:bg-red-700 disabled:opacity-60 text-white transition-colors cursor-pointer"
-                                                onClick={() => handleDeleteShop(shopItem)}
+                                                onClick={() => openDeleteConfirm(shopItem)}
                                         >
                                             <Trash2 className="w-4 h-4" />
                                         </button>
@@ -307,6 +322,58 @@ const AdminDashboard = () => {
                     )}
                 </section>
             </div>
+
+            {shopToDelete && (
+                <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4"
+                     onClick={closeDeleteConfirm}
+                >
+                    <div className="bg-white text-black w-full max-w-md rounded-xl border-2 border-black p-6 space-y-4"
+                         onClick={(e) => e.stopPropagation()}
+                    >
+                        <div className="flex items-start justify-between gap-3 border-b border-black pb-3">
+                            <div className="flex items-center gap-2.5">
+                                <div className="p-2 bg-red-600 text-white rounded-lg">
+                                    <Trash2 className="w-5 h-5" />
+                                </div>
+                                <div>
+                                    <h2 className="text-base font-bold text-black">
+                                        Confirm Shop Deletion
+                                    </h2>
+                                    <p className="text-xs font-mono text-black">
+                                        /{shopToDelete.slug}
+                                    </p>
+                                </div>
+                            </div>
+
+                            <button title="Close confirmation" type="button" disabled={Boolean(deletingSlug)}
+                                    className="p-1.5 rounded-lg bg-black hover:bg-blue-600 disabled:opacity-60 text-white transition-colors cursor-pointer"
+                                    onClick={closeDeleteConfirm}
+                            >
+                                <X className="w-4 h-4" />
+                            </button>
+                        </div>
+
+                        <p className="text-sm text-black">
+                            Are you sure you want to delete <span className="font-bold">{shopToDelete.name}</span>? This will permanently remove the shop and its menu data.
+                        </p>
+
+                        <div className="flex items-center justify-end gap-2 pt-2">
+                            <button type="button" disabled={Boolean(deletingSlug)}
+                                    className="px-4 py-2 rounded-lg bg-white hover:bg-black text-black hover:text-white border border-black text-xs font-semibold transition-colors cursor-pointer"
+                                    onClick={closeDeleteConfirm}
+                            >
+                                Cancel
+                            </button>
+                            <button type="button" disabled={Boolean(deletingSlug)}
+                                    className="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 disabled:opacity-60 text-white border border-black text-xs font-semibold transition-colors cursor-pointer"
+                                    onClick={confirmDeleteShop}
+                            >
+                                {deletingSlug ? 'Deleting...' : 'Delete Shop'}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
 
             {selectedShop && activeLinks && (
                 <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4"

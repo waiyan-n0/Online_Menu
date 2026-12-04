@@ -26,18 +26,23 @@ const CreateShop = () => {
     const [previewUrl, setPreviewUrl] = useState(
         editingShop?.image?.url?.trim() || (typeof editingShop?.logo === 'string' ? editingShop.logo.trim() : '') || null
     );
-    const [username, setUsername] = useState(editingShop?.adminUsername || editingShop?.username || '');
+    const [email, setEmail] = useState(
+        editingShop?.adminEmail || editingShop?.email || editingShop?.adminUsername || editingShop?.username || ''
+    );
     const [password, setPassword] = useState('');
     const [generatedLinks, setGeneratedLinks] = useState(null);
     const [copiedKey, setCopiedKey] = useState(null);
     const [statusMessage, setStatusMessage] = useState(null);
     const [isSubmitting, setIsSubmitting] = useState(false);
 
-    const API_URL = `http://${window.location.hostname}:3000`;
+    const API_URL = import.meta.env.VITE_API_URL || `http://${window.location.hostname}:3000`;
 
     const handleLogoChange = (e) => {
         const file = e.target.files?.[0];
         if (file) {
+            if (previewUrl && previewUrl.startsWith('blob:')) {
+                URL.revokeObjectURL(previewUrl);
+            }
             setLogoFile(file);
             setPreviewUrl(URL.createObjectURL(file));
         }
@@ -120,6 +125,7 @@ const CreateShop = () => {
 
         const cleanedPhones = phones.map((p) => p.trim()).filter(Boolean);
         const cleanedSocials = socials.map((s) => s.trim()).filter(Boolean);
+        const cleanedEmail = email.trim();
         const token = localStorage.getItem('adminToken');
 
         try {
@@ -132,7 +138,7 @@ const CreateShop = () => {
                     location: location.trim(),
                     phone: cleanedPhones,
                     socialMedia: cleanedSocials,
-                    ...(username.trim() ? { adminUsername: username.trim(), username: username.trim() } : {}),
+                    ...(cleanedEmail ? { adminEmail: cleanedEmail, email: cleanedEmail } : {}),
                     ...(password ? { adminPassword: password, password } : {}),
                 };
 
@@ -166,7 +172,8 @@ const CreateShop = () => {
                 formData.append('slug', slug.trim());
                 formData.append('tag', tag.trim());
                 formData.append('location', location.trim());
-                formData.append('username', username.trim());
+                formData.append('email', cleanedEmail);
+                formData.append('adminEmail', cleanedEmail);
                 formData.append('password', password);
 
                 cleanedPhones.forEach((num) => formData.append('phones', num));
@@ -178,7 +185,7 @@ const CreateShop = () => {
 
                 const response = await fetch(`${API_URL}/admin/shops/register`, {
                     method: 'POST',
-                    headers: {...(token ? { Authorization: `Bearer ${token}` } : {}),},
+                    headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}) },
                     body: formData,
                 });
 
@@ -193,7 +200,10 @@ const CreateShop = () => {
 
                 const createdSlug = data.result?.slug || slug.trim();
                 setGeneratedLinks(buildShopLinks(createdSlug, shopName.trim()));
-                setStatusMessage({type: 'success', text: data.msg || data.message || `s (${shopName.trim()}) created successfully!`,});
+                setStatusMessage({
+                    type: 'success',
+                    text: data.msg || data.message || `New shop (${shopName.trim()}) created successfully!`,
+                });
             }
         } catch (err) {
             console.log(err);
@@ -232,7 +242,7 @@ const CreateShop = () => {
                 </div>
 
                 {statusMessage && (
-                    <div className={`p-3 rounded-lg text-xs font-semibold border ${statusMessage.type === 'success' ? 'bg-green-600 text-white border-green-600' : 'bg-red-600 text-white border-red-600'}`}>
+                    <div className={`p-3 rounded-lg text-xs font-semibold border ${statusMessage.type === 'success' ? 'bg-blue-600 text-white border-black' : 'bg-red-600 text-white border-black'}`}>
                         {statusMessage.text}
                     </div>
                 )}
@@ -242,25 +252,25 @@ const CreateShop = () => {
                         <div>
                             <label className="block text-xs font-semibold text-black mb-1">Restaurant Name</label>
                             <input type="text" value={shopName} placeholder="Enter Name" className="w-full px-3 py-2 bg-white text-black border border-black rounded-lg text-sm focus:outline-none focus:border-blue-600" required
-                                onChange={(e) => setShopName(e.target.value)}
+                                   onChange={(e) => setShopName(e.target.value)}
                             />
                         </div>
                         <div>
                             <label className="block text-xs font-semibold text-black mb-1">Slug (menu/example.com)</label>
                             <input type="text" value={slug} placeholder="e.g. Enter domain name" className="w-full px-3 py-2 bg-white text-black border border-black rounded-lg text-sm focus:outline-none focus:border-blue-600" required
-                                onChange={(e) => setSlug(e.target.value)}
+                                   onChange={(e) => setSlug(e.target.value)}
                             />
                         </div>
                         <div>
                             <label className="block text-xs font-semibold text-black mb-1">Tagline</label>
                             <input placeholder="e.g. Best Food in Town" className="w-full px-3 py-2 bg-white text-black border border-black rounded-lg text-sm focus:outline-none focus:border-blue-600" type="text" value={tag}
-                                onChange={(e) => setTag(e.target.value)}
+                                   onChange={(e) => setTag(e.target.value)}
                             />
                         </div>
                         <div>
                             <label className="block text-xs font-semibold text-black mb-1">Location</label>
                             <input type="text" value={location} placeholder="e.g. Main Street" className="w-full px-3 py-2 bg-white text-black border border-black rounded-lg text-sm focus:outline-none focus:border-blue-600"
-                                onChange={(e) => setLocation(e.target.value)}
+                                   onChange={(e) => setLocation(e.target.value)}
                             />
                         </div>
 
@@ -269,12 +279,12 @@ const CreateShop = () => {
                             {phones.map((phone, index) => (
                                 <div key={index} className="flex items-center gap-2">
                                     <input type="text" value={phone} placeholder="09123456789" className="flex-1 px-3 py-2 bg-white text-black border border-black rounded-lg text-sm focus:outline-none focus:border-blue-600"
-                                        onChange={(e) => handlePhoneChange(index, e.target.value)}
+                                           onChange={(e) => handlePhoneChange(index, e.target.value)}
                                     />
                                     <div className="flex items-center gap-1 w-20 justify-end">
                                         {phones.length > 1 && (
                                             <button type="button" className="p-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors cursor-pointer"
-                                                onClick={() => removePhoneField(index)}
+                                                    onClick={() => removePhoneField(index)}
                                             >
                                                 <Trash2 className="w-4 h-4" />
                                             </button>
@@ -330,16 +340,16 @@ const CreateShop = () => {
                         </div>
 
                         <div>
-                            <label className="block text-xs font-semibold text-black mb-1">Username</label>
-                            <input type="text" value={username} placeholder="admin123" className="w-full px-3 py-2 bg-white text-black border border-black rounded-lg text-sm focus:outline-none focus:border-blue-600" required={!isEditing}
-                                   onChange={(e) => setUsername(e.target.value)}
+                            <label className="block text-xs font-semibold text-black mb-1">Email</label>
+                            <input type="email" value={email} autoComplete="email" placeholder="shop@gmail.com" className="w-full px-3 py-2 bg-white text-black border border-black rounded-lg text-sm focus:outline-none focus:border-blue-600" required={!isEditing}
+                                   onChange={(e) => setEmail(e.target.value)}
                             />
                         </div>
                         <div>
                             <label className="block text-xs font-semibold text-black mb-1">
                                 Password {isEditing && <span className="font-normal">(leave blank to keep current)</span>}
                             </label>
-                            <input type="password" value={password} placeholder="••••••••" className="w-full px-3 py-2 bg-white text-black border border-black rounded-lg text-sm focus:outline-none focus:border-blue-600" required={!isEditing}
+                            <input type="password" value={password} autoComplete="new-password" placeholder="••••••••" className="w-full px-3 py-2 bg-white text-black border border-black rounded-lg text-sm focus:outline-none focus:border-blue-600" required={!isEditing}
                                    onChange={(e) => setPassword(e.target.value)}
                             />
                         </div>
@@ -428,9 +438,9 @@ const CreateShop = () => {
                                 </div>
                             </div>
 
-                            {username && (
+                            {email && (
                                 <div className="p-2.5 rounded-lg border border-black text-xs text-black">
-                                    Admin Username: <span className="font-mono font-bold text-blue-600">{username}</span>
+                                    Admin Email: <span className="font-mono font-bold text-blue-600">{email}</span>
                                 </div>
                             )}
                         </div>

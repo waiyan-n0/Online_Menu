@@ -211,8 +211,7 @@ const deleteShop = async (req, res, next) => {
         if (targetShop.image?.public_id) {
             publicIdsToDelete.add(targetShop.image.public_id);
         }
-
-        // Uncomment and match your schema field name (e.g., shopId or shop) to wipe child records + their images:
+        
         const items = await MenuItem.find({ shopId: targetShop._id });
         for (const item of items) {
             if (item.image?.public_id) publicIdsToDelete.add(item.image.public_id);
