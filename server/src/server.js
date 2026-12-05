@@ -6,7 +6,7 @@ const cloudinary = require('./utils/cloudinary');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
-const MONGODB_URL = process.env.MONGODB_URL || process.env.MONGODB_URI;
+const MONGODB_URL = process.env.MONGODB_URI;
 
 const allowedOrigins = [
     process.env.CLIENT_URL,
@@ -36,7 +36,7 @@ if (!MONGODB_URL) {
     process.exit(1);
 }
 
-mongoose.connect(process.env.MONGODB_URI)
+mongoose.connect(MONGODB_URL)
     .then(() => {
         console.log('MongoDB Connected');
         app.listen(PORT, () => {
