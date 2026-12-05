@@ -72,7 +72,7 @@ const Header = ({ slug, isEditMode }) => {
 
             if (!contentType.includes('application/json')) {
                 const text = await response.text();
-                throw new Error(`Expected JSON from ${response.url}, got ${response.status}: ${text.slice(0, 80)}`);
+                return new Error(`Expected JSON from ${response.url}, got ${response.status}: ${text.slice(0, 80)}`);
             }
 
             const data = await response.json();
@@ -149,11 +149,7 @@ const Header = ({ slug, isEditMode }) => {
 
     const handleSaveAllChanges = async () => {
         if (!API_URL) {
-            setAlertState({
-                type: 'error',
-                error: 'Missing VITE_API_URL',
-                message: 'API URL is not configured for this build.',
-            });
+            setAlertState({type: 'error', error: 'Missing VITE_API_URL', message: 'API URL is not configured for this build.',});
             return;
         }
 
@@ -196,38 +192,22 @@ const Header = ({ slug, isEditMode }) => {
 
             if (response.status === 401) {
                 localStorage.removeItem('token');
-                setAlertState({
-                    type: 'warning',
-                    error: 'Your admin session expired or is missing. Please log in again before saving shop changes.',
-                    message: '',
-                });
+                setAlertState({type: 'warning', error: 'Your admin session expired or is missing. Please log in again before saving shop changes.', message: '',});
                 return;
             }
 
             if (!response.ok || data.con === false) {
-                setAlertState({
-                    type: 'error',
-                    error: data.msg || data.message || 'Could not save shop profile changes.',
-                    message: '',
-                });
+                setAlertState({type: 'error', error: data.msg || data.message || 'Could not save shop profile changes.', message: '',});
                 return;
             }
 
             await getShopDetails();
             resetLogoSelection();
             setIsEditing(false);
-            setAlertState({
-                type: 'success',
-                error: null,
-                message: 'Shop profile updated successfully!',
-            });
+            setAlertState({type: 'success', error: null, message: 'Shop profile updated successfully!',});
         } catch (err) {
             console.error('Network error during shop update:', err);
-            setAlertState({
-                type: 'error',
-                error: err,
-                message: 'Network error while saving shop profile. Check your connection and try again.',
-            });
+            setAlertState({type: 'error', error: err, message: 'Network error while saving shop profile. Check your connection and try again.',});
         } finally {
             setIsSaving(false);
         }
@@ -242,19 +222,11 @@ const Header = ({ slug, isEditMode }) => {
     const shopInitial = shopData?.name?.trim()?.charAt(0)?.toUpperCase() || 'S';
     const socialLinks = Array.isArray(shopData?.socialMedia)
         ? shopData.socialMedia.filter(Boolean)
-        : typeof shopData?.socialMedia === 'string' && shopData.socialMedia.trim()
-            ? [shopData.socialMedia.trim()]
-            : [];
+        : typeof shopData?.socialMedia === 'string' && shopData.socialMedia.trim() ? [shopData.socialMedia.trim()] : [];
 
     return (
         <header className="px-4 py-4 w-full mx-auto bg-white text-black border-b border-black">
-            <Alert
-                type={alertState.type}
-                error={alertState.error}
-                message={alertState.message}
-                duration={alertState.type === 'success' ? 3000 : 0}
-                onClose={clearAlert}
-            />
+            <Alert type={alertState.type} error={alertState.error} message={alertState.message} duration={alertState.type === 'success' ? 3000 : 0} onClose={clearAlert}/>
 
             <nav className="flex items-center justify-between pb-3 border-b border-black">
                 <div className="flex items-center gap-2">
