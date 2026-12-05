@@ -10,18 +10,14 @@ const Login = () => {
     const [showPassword, setShowPassword] = useState(false);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [alertState, setAlertState] = useState({ type: "error", error: null, message: "" });
-    const API_URL = import.meta.env.VITE_API_URL || `http://${window.location.hostname}:3000`;
+    const API_URL = import.meta.env.VITE_API_BASE_URL;
 
     const clearAlert = () => setAlertState({ type: "error", error: null, message: "" });
 
     const handleLogin = async (e) => {
         e.preventDefault();
         if (!username.trim() || !password) {
-            setAlertState({
-                type: "warning",
-                error: "Please enter both email/username and password.",
-                message: "",
-            });
+            setAlertState({type: "warning", error: "Please enter both email/username and password.", message: "",});
             return;
         }
 

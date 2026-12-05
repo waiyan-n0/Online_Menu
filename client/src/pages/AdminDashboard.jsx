@@ -4,7 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import Alert from '../components/Alert.jsx';
 
 const AdminDashboard = () => {
-    const API_URL = import.meta.env.VITE_API_URL || `http://${window.location.hostname}:3000`;
+    const API_URL = import.meta.env.VITE_API_BASE_URL;
     const navigate = useNavigate();
     const [shops, setShops] = useState([]);
     const [loadingShops, setLoadingShops] = useState(true);
