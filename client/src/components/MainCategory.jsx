@@ -10,7 +10,7 @@ const MainCategory = ({ slug, isEditMode }) => {
     const [selectedCategory, setSelectedCategory] = useState('');
     const [alertState, setAlertState] = useState({ type: 'error', error: null, message: '' });
     const inputRef = useRef(null);
-    const API_URL = import.meta.env.VITE_API_URL;
+    const API_URL = import.meta.env.VITE_API_BASE_URL;
 
     const clearAlert = () => setAlertState({ type: 'error', error: null, message: '' });
 
