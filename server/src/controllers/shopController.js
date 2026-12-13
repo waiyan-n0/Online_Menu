@@ -127,6 +127,8 @@ const updateShop = async (req, res, next) => {
             phone,
             socialMedia,
             adminUsername,
+            adminEmail,
+            email,
             adminPassword,
         } = req.body || {};
 
@@ -159,8 +161,17 @@ const updateShop = async (req, res, next) => {
             }
         }
 
-        if (typeof adminUsername === 'string' && adminUsername.trim().length > 0) {
-            setFields.adminUsername = adminUsername.trim();
+        const nextAdminUsername =
+            typeof adminUsername === 'string' && adminUsername.trim().length > 0
+                ? adminUsername.trim()
+                : typeof adminEmail === 'string' && adminEmail.trim().length > 0
+                    ? adminEmail.trim()
+                    : typeof email === 'string' && email.trim().length > 0
+                        ? email.trim()
+                        : '';
+
+        if (nextAdminUsername) {
+            setFields.adminUsername = nextAdminUsername;
         }
 
         if (tag !== undefined) setFields.tag = tag;
@@ -229,6 +240,9 @@ const updateShop = async (req, res, next) => {
             }
         }
         console.log('error: ', err);
+        if (err?.code === 11000) {
+            return next(new Error('Slug or admin username already exists!'));
+        }
         next(new Error('Error updating shop profile!'));
     }
 };
