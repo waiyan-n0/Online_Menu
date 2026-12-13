@@ -104,9 +104,7 @@ const Header = ({ slug, isEditMode }) => {
     const enterEditState = () => {
         if (!shopData) return;
         clearAlert();
-        setFormData({
-            tag: shopData.tag || '',
-            location: shopData.location || '',
+        setFormData({tag: shopData.tag || '', location: shopData.location || '',
             phone: Array.isArray(shopData.phone) ? shopData.phone.join(',') : (shopData.phone || ''),
             socialMedia: Array.isArray(shopData.socialMedia) ? shopData.socialMedia.join(',') : (shopData.socialMedia || '')
         });
@@ -246,17 +244,10 @@ const Header = ({ slug, isEditMode }) => {
 
                     {isEditMode && (
                         <>
-                            <input
-                                ref={fileInputRef}
-                                type="file"
-                                accept="image/*"
-                                onChange={handleLogoFileChange}
-                                className="hidden"
+                            <input ref={fileInputRef} type="file" accept="image/*"
+                                onChange={handleLogoFileChange} className="hidden"
                             />
-                            <button
-                                type="button"
-                                title="Change Shop Logo"
-                                className="absolute -bottom-1 -right-1 p-1 rounded-full bg-blue-600 hover:bg-blue-700 text-white border border-black transition-colors cursor-pointer"
+                            <button type="button" title="Change Shop Logo" className="absolute -bottom-1 -right-1 p-1 rounded-full bg-blue-600 hover:bg-blue-700 text-white border border-black transition-colors cursor-pointer"
                                 onClick={handleLogoPencilClick}
                             >
                                 <Pencil className="w-3 h-3" />
@@ -273,10 +264,7 @@ const Header = ({ slug, isEditMode }) => {
                             {shopData?.name}
                         </h1>
                         {isEditMode && !isEditing && (
-                            <button
-                                type="button"
-                                className="p-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors cursor-pointer"
-                                title="Edit Shop Profile"
+                            <button type="button" className="p-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors cursor-pointer" title="Edit Shop Profile"
                                 onClick={handleStartEditing}
                             >
                                 <Pencil className="w-4 h-4" />
@@ -285,10 +273,7 @@ const Header = ({ slug, isEditMode }) => {
                     </div>
                     <div className="flex items-center justify-center gap-1.5">
                         {isEditing ? (
-                            <input
-                                type="text"
-                                value={formData.tag}
-                                className="text-sm text-black text-center px-3 py-1 bg-white border border-black rounded-lg focus:outline-none focus:border-blue-600 w-full max-w-md"
+                            <input type="text" value={formData.tag} className="text-sm text-black text-center px-3 py-1 bg-white border border-black rounded-lg focus:outline-none focus:border-blue-600 w-full max-w-md"
                                 onChange={(e) => setFormData({ ...formData, tag: e.target.value })}
                             />
                         ) : (
@@ -304,10 +289,7 @@ const Header = ({ slug, isEditMode }) => {
                         <li className="flex items-center gap-1.5">
                             <MapPin className="w-3.5 h-3.5 text-blue-600 shrink-0" />
                             {isEditing ? (
-                                <input
-                                    type="text"
-                                    className="text-xs px-2 py-1 bg-white text-black border border-black rounded-lg focus:outline-none focus:border-blue-600"
-                                    value={formData.location}
+                                <input type="text" className="text-xs px-2 py-1 bg-white text-black border border-black rounded-lg focus:outline-none focus:border-blue-600" value={formData.location}
                                     onChange={(e) => setFormData({ ...formData, location: e.target.value })}
                                 />
                             ) : (

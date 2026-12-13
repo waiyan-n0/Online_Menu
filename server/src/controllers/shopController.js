@@ -118,15 +118,38 @@ const updateShop = async (req, res, next) => {
     let uploadedLogo = null;
 
     try {
-        const { slug } = req.params;
-        const { tag, location, phone, socialMedia, adminPassword } = req.body;
+        const { slug: currentSlug } = req.params;
+        const { slug, name, tag, location, phone, socialMedia, adminPassword } = req.body || {};
 
-        const isExist = await shop.findOne({ slug: slug });
+        const isExist = await shop.findOne({ slug: currentSlug });
         if (!isExist) {
             return next(new Error('Shop was not found!'));
         }
 
         const setFields = {};
+
+        if (typeof name === 'string' && name.trim().length > 0) {
+            setFields.name = name.trim();
+        }
+
+        if (typeof slug === 'string' && slug.trim().length > 0) {
+            const cleanSlug = slug
+                .trim()
+                .toLowerCase()
+                .replace(/\s+/g, '-');
+
+            if (cleanSlug !== isExist.slug) {
+                const slugExists = await shop.findOne({
+                    slug: cleanSlug,
+                    _id: { $ne: isExist._id },
+                });
+                if (slugExists) {
+                    return next(new Error('This slug is already taken!'));
+                }
+                setFields.slug = cleanSlug;
+            }
+        }
+
         if (tag !== undefined) setFields.tag = tag;
         if (location !== undefined) setFields.location = location;
 
@@ -163,9 +186,9 @@ const updateShop = async (req, res, next) => {
         }
 
         const updatedShop = await shop.findOneAndUpdate(
-            { slug: slug },
+            { slug: currentSlug },
             { $set: setFields },
-            { returnDocument: 'after', runValidators: true }
+            { new: true, runValidators: true }
         );
 
         if (!updatedShop) {
