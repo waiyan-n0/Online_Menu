@@ -119,7 +119,16 @@ const updateShop = async (req, res, next) => {
 
     try {
         const { slug: currentSlug } = req.params;
-        const { slug, name, tag, location, phone, socialMedia, adminPassword } = req.body || {};
+        const {
+            slug,
+            name,
+            tag,
+            location,
+            phone,
+            socialMedia,
+            adminUsername,
+            adminPassword,
+        } = req.body || {};
 
         const isExist = await shop.findOne({ slug: currentSlug });
         if (!isExist) {
@@ -148,6 +157,10 @@ const updateShop = async (req, res, next) => {
                 }
                 setFields.slug = cleanSlug;
             }
+        }
+
+        if (typeof adminUsername === 'string' && adminUsername.trim().length > 0) {
+            setFields.adminUsername = adminUsername.trim();
         }
 
         if (tag !== undefined) setFields.tag = tag;
